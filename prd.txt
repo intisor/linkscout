@@ -1,0 +1,701 @@
+
+
+
+
+LINKSCOUT
+LinkedIn Network CRM — Chrome Extension
+
+Product Requirements Document
+Version 1.0  |  Personal Tool  |  MV3 Chrome Extension
+Author: Abdulawwal Intisor (Intitech)  |  March 2026
+
+
+FUTA Software Engineering  ·  Akure, Nigeria
+
+1. Product Overview
+LinkScout is a personal Chrome (MV3) browser extension that captures LinkedIn profile data with a single click while browsing, and organises saved contacts in a persistent local dashboard. It eliminates manual copy-paste when tracking companies for internship opportunities, freelance clients, and long-term networking goals.
+
+📌  Problem: 1,000+ LinkedIn connections, 100+ companies tracked manually — no single source of truth.
+✅  Solution: One-click profile capture → local CRM → tag, filter, note, act.
+🎯  Primary User: Abdulawwal Intisor (Intitech) — SE student, FUTA, Nigeria.
+🔒  Data stays 100% local — Chrome storage.local, never leaves the device.
+
+1.1  Goals
+Capture LinkedIn profile data (name, role, company, about) in under 3 seconds
+Tag contacts across four intent categories: Internship, Freelance, Network, Watch
+Track company pipeline from Scouting → Connected → Talking → Applied → Done
+Search and filter 1,000+ contacts without lag
+Require zero backend, zero auth, zero ongoing cost
+
+1.2  Non-Goals (V1)
+No auto-bulk scraping — one profile at a time, manual trigger only
+No cloud sync — local storage only in V1
+No LinkedIn API integration — DOM extraction only
+No email outreach automation
+No mobile support
+
+
+2. User Stories
+ID
+As a user, I want to…
+So that…
+US-01
+Click a button on any LinkedIn profile and auto-capture name, role, company, and about snippet
+I don't have to type anything manually
+US-02
+Tag a contact as Internship / Freelance / Network / Watch in one click
+I know why I saved each person
+US-03
+Add a quick note to any contact right after saving
+I can record context before I forget
+US-04
+See all saved contacts in a side panel without leaving LinkedIn
+I can review my list while browsing
+US-05
+Search contacts by name, company, or role instantly
+I can find anyone in my 1,000+ list fast
+US-06
+Update the stage of a company (Scout → Connected → Talking)
+I can track my outreach progress
+US-07
+See when I last visited or interacted with a contact
+I know who I've been neglecting
+US-08
+Export my contact list as JSON or CSV
+I can back up or analyse my data externally
+US-09
+Delete a contact or company from my list
+I can keep my CRM clean
+US-10
+Open a contact's LinkedIn profile directly from the dashboard
+I don't have to search for them again
+
+
+3. Functional Requirements
+3.1  Profile Capture (Content Script)
+Req ID
+Requirement
+Priority
+FR-01
+Detect when user is on a linkedin.com/in/* page
+P0
+FR-02
+Extract: Full Name, Headline, Current Company, Location, About snippet (first 300 chars), Profile URL
+P0
+FR-03
+Trigger extraction ONLY on manual icon click — no background auto-scraping
+P0
+FR-04
+Show extracted data preview in side panel before saving
+P1
+FR-05
+Handle missing fields gracefully (show "—" if field not found)
+P1
+FR-06
+Detect if profile already saved and show update prompt instead
+P1
+FR-07
+Extract most recent job title and company from experience section
+P2
+
+3.2  Tagging & Notes
+Req ID
+Requirement
+Priority
+FR-08
+Four fixed tags: INTERNSHIP, FREELANCE, NETWORK, WATCH
+P0
+FR-09
+One contact can have multiple tags
+P1
+FR-10
+Free-text note field (max 500 chars) per contact
+P0
+FR-11
+Notes editable after initial save
+P1
+
+3.3  Company Pipeline
+Req ID
+Requirement
+Priority
+FR-12
+Auto-group contacts by company
+P1
+FR-13
+Company stage: Scouting → Connected → Talking → Applied → Done
+P0
+FR-14
+Stage change updates timestamp automatically
+P1
+FR-15
+Company card shows count of contacts saved from that company
+P2
+
+3.4  Dashboard
+Req ID
+Requirement
+Priority
+FR-16
+Side panel renders all saved contacts
+P0
+FR-17
+Search by name, company, role in real time
+P0
+FR-18
+Filter by tag (Internship / Freelance / Network / Watch)
+P0
+FR-19
+Sort by: date saved, last visited, name A-Z
+P1
+FR-20
+Click contact → opens LinkedIn profile in new tab
+P1
+FR-21
+Stats bar: total contacts, contacts per tag
+P2
+FR-22
+Export all data as JSON file (single click)
+P2
+
+
+4. Technical Architecture
+4.1  Extension File Structure
+FILE STRUCTURE
+linkscout/
+├── manifest.json          MV3 manifest
+├── content/
+│   ├── content.js         Injected into linkedin.com/in/* pages
+│   └── selectors.js       ALL DOM selectors in one file (easy maintenance)
+├── sidepanel/
+│   ├── sidepanel.html     Main UI — contact list + capture preview
+│   ├── sidepanel.js       UI logic, event handlers
+│   └── sidepanel.css      Styles
+├── background/
+│   └── service-worker.js  MV3 background — message routing only
+├── storage/
+│   └── storage.js         chrome.storage.local wrapper + schema
+└── assets/
+    └── icons/             16, 32, 48, 128px icons
+
+4.2  Data Flow
+DATA FLOW
+  USER visits linkedin.com/in/someone
+          │
+          ▼
+  content.js loads (matches URL pattern)
+          │
+  USER clicks extension icon
+          │
+          ▼
+  selectors.js → querySelectorAll → extract fields
+          │
+          ▼
+  chrome.runtime.sendMessage({ type: "PROFILE_DATA", payload })
+          │
+          ▼
+  service-worker.js → forwards to side panel
+          │
+          ▼
+  sidepanel.js → renders preview → user adds tag + note
+          │
+  USER clicks SAVE
+          │
+          ▼
+  storage.js → chrome.storage.local.set(contact)
+          │
+          ▼
+  Dashboard updates in real time
+
+4.3  Data Schema
+CONTACT SCHEMA
+Contact {
+  id:           string,     // timestamp + random suffix
+  name:         string,     // Full name
+  headline:     string,     // Job title / headline
+  company:      string,     // Current company
+  location:     string,     // City, Country
+  about:        string,     // First 300 chars of About section
+  profile_url:  string,     // linkedin.com/in/username
+  tags:         string[],   // ["internship","freelance","network","watch"]
+  note:         string,     // Free text, max 500 chars
+  company_stage:string,     // scout|connected|talking|applied|done
+  saved_at:     ISO string, // First save timestamp
+  last_visited: ISO string, // Last time profile was opened via extension
+  updated_at:   ISO string, // Last edit timestamp
+}
+
+4.4  DOM Selectors (selectors.js)
+All selectors are maintained in a single dedicated file. When LinkedIn updates their DOM, only this file needs to change — no other logic is touched.
+
+SELECTORS.JS
+const SELECTORS = {
+  name:     "h1",                              // Profile name — always h1
+  headline: ".text-body-medium",               // Headline below name
+  location: ".text-body-small.inline",         // Location text
+  about:    "#about ~ .display-flex span",     // About section content
+  company:  ".experience-item:first-child .company-name",
+  // Fallback selectors (LinkedIn changes these most often):
+  headline_fb: "[data-generated-suggestion-target]",
+  company_fb:  ".pv-text-details__right-panel",
+};
+
+// NOTE: Verify selectors against live LinkedIn DOM before each release.
+// LinkedIn rotates class names periodically — this file is the only
+// maintenance point for the entire extension.
+
+
+5. System Diagrams
+5.1  Component Diagram
+COMPONENT DIAGRAM
+┌─────────────────────────────────────────────────────────┐
+│                   CHROME BROWSER                        │
+│                                                         │
+│  ┌──────────────────┐    ┌──────────────────────────┐  │
+│  │  LINKEDIN TAB    │    │    LINKSCOUT EXTENSION   │  │
+│  │                  │    │                          │  │
+│  │  ┌────────────┐  │    │  ┌────────────────────┐  │  │
+│  │  │content.js  │◄─┼────┼─►│ service-worker.js  │  │  │
+│  │  │selectors.js│  │    │  │  (message router)  │  │  │
+│  │  └────────────┘  │    │  └────────┬───────────┘  │  │
+│  │                  │    │           │               │  │
+│  └──────────────────┘    │  ┌────────▼───────────┐  │  │
+│                          │  │   sidepanel.html   │  │  │
+│                          │  │   sidepanel.js     │  │  │
+│                          │  └────────┬───────────┘  │  │
+│                          │           │               │  │
+│                          │  ┌────────▼───────────┐  │  │
+│                          │  │   storage.js       │  │  │
+│                          │  │ chrome.storage     │  │  │
+│                          │  │   .local           │  │  │
+│                          │  └────────────────────┘  │  │
+│                          └──────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
+
+5.2  User Flow Diagram
+USER FLOW
+  START: User browses LinkedIn
+         │
+         ▼
+  ┌──────────────────┐       NO
+  │ On /in/* profile?├──────────────► Continue browsing
+  └──────┬───────────┘
+         │ YES
+         ▼
+  ┌──────────────────┐
+  │ Click extension  │
+  │ icon             │
+  └──────┬───────────┘
+         │
+         ▼
+  ┌──────────────────┐       YES
+  │ Already saved?   ├──────────────► Show UPDATE prompt
+  └──────┬───────────┘                      │
+         │ NO                               │
+         ▼                                  ▼
+  ┌──────────────────┐            ┌──────────────────┐
+  │ Extract + show   │            │ Edit tag / note  │
+  │ preview panel    │            │ → Update saved   │
+  └──────┬───────────┘            └──────────────────┘
+         │
+         ▼
+  ┌──────────────────┐
+  │ Select tag(s)    │
+  │ Add note         │
+  └──────┬───────────┘
+         │
+         ▼
+  ┌──────────────────┐
+  │ Click SAVE       │
+  └──────┬───────────┘
+         │
+         ▼
+  Contact saved to chrome.storage.local
+  Dashboard updates instantly
+         │
+         ▼
+  END: Continue browsing
+
+5.3  State Machine — Company Stage
+COMPANY STAGE STATE MACHINE
+
+  ●  START
+     │
+     ▼
+  ┌─────────┐   connect    ┌───────────┐   respond   ┌─────────┐
+  │SCOUTING │─────────────►│ CONNECTED │────────────►│ TALKING │
+  └─────────┘              └───────────┘             └────┬────┘
+       ▲                                                   │
+       │ restart                                  apply    │
+       │                                                   ▼
+  ┌────┴────┐   offer                          ┌───────────────┐
+  │  WATCH  │◄─────────────────────────────────│    APPLIED    │
+  └─────────┘                                  └───────┬───────┘
+                                                        │ accepted
+                                                        ▼
+                                               ┌────────────────┐
+                                               │      DONE      │
+                                               └────────────────┘
+
+
+
+6. Non-Functional Requirements
+Requirement
+Target
+Search response time
+< 100ms for 1,000+ contacts
+Profile extraction time
+< 500ms after click
+Storage footprint
+< 5MB for 1,000 contacts (chrome.storage.local limit: 10MB)
+LinkedIn ToS risk
+Minimal — manual trigger, local storage, no bulk actions
+Browser support
+Chrome 88+ / Brave (MV3). Firefox planned for V2
+Offline capability
+100% — no network calls required
+Selector maintenance
+selectors.js updates only — zero logic changes needed
+Extension load time
+< 50ms — no heavy dependencies
+
+
+7. Risk Register
+Risk
+Likelihood
+Mitigation
+LinkedIn DOM changes break selectors
+High — LinkedIn updates regularly
+All selectors in selectors.js — fix in one file without touching logic
+LinkedIn ToS — account restriction
+Low at personal, manual, local scale
+Manual trigger only. Never auto-scrape. Data never leaves device.
+chrome.storage.local 10MB limit hit
+Low for 1,000 contacts (~5MB est.)
+Export + clear old contacts. Add storage usage indicator in V2.
+Side panel not available on older Chrome
+Low — Chrome 114+ required for side panel API
+Fallback to popup UI if side panel unavailable
+Data loss (browser reset / uninstall)
+Medium
+Export to JSON as regular habit. V2: optional cloud backup.
+
+
+8. Build Milestones
+Milestone
+Deliverable
+Status
+M1 — Setup
+manifest.json, file structure, selectors.js with verified DOM selectors
+Planned
+M2 — Capture
+content.js extracts all fields correctly on live LinkedIn profiles
+Planned
+M3 — Storage
+storage.js CRUD working, schema validated, no data loss
+Planned
+M4 — Side Panel
+sidepanel UI renders, capture preview works, save to storage works
+Planned
+M5 — Dashboard
+Search, filter by tag, sort, open profile link all working
+Planned
+M6 — Polish
+Duplicate detection, update prompt, export JSON, stats bar
+Planned
+M7 — Seed Import
+Bulk import existing 100+ companies from network tracker HTML app
+Planned
+
+Estimated Build Time
+2–3 days of focused work post-lockin. M1–M3 is the hardest part (DOM selector verification requires live LinkedIn access). M4–M6 is standard web development.
+
+⚡  Key insight: Study Yale3 on GitHub (github.com/KartikayKaul/Yale3) before writing any code.
+    It is a working Chrome extension doing exactly this. Use it as reference architecture,
+    especially the selectors pattern and MV3 message passing structure.
+
+
+9. V2 — Notion Sync Specification
+V2 introduces optional Notion database sync, solving the core V1 limitation: contacts saved on desktop are inaccessible on mobile. When enabled, every contact saved or updated in LinkScout is mirrored to a user-configured Notion database in real time.
+
+🎯  V2 Goal: Save a contact on PC → open Notion app on phone → contact is there.
+🔑  Auth model: User pastes their Notion Integration Token into extension settings.
+📦  Data flows ONE WAY in V2: Extension → Notion (read-back planned for V3).
+💰  Cost: Free — Notion API is free, no backend required, direct API calls from extension.
+
+9.1  How Notion Integration Works
+Notion exposes a REST API that allows creating and updating database entries programmatically. LinkScout calls this API directly from the extension service worker — no backend server required.
+
+One-time setup flow:
+User creates a Notion Integration at notion.so/my-integrations and copies the API token
+User creates a Notion database using the LinkScout template provided
+User shares the database with their integration in Notion
+User pastes the API token + database ID into LinkScout Settings
+Sync is now live — all future saves push to Notion automatically
+
+9.2  Notion Database Schema
+Each contact becomes one Notion page (row) with the following properties:
+
+Notion Property
+Type
+Maps From
+Name
+Title
+contact.name
+Headline
+Rich Text
+contact.headline
+Company
+Select
+contact.company
+Location
+Rich Text
+contact.location
+About
+Rich Text
+contact.about
+LinkedIn URL
+URL
+contact.profile_url
+Tags
+Multi-select
+contact.tags[]
+Company Stage
+Select
+contact.company_stage
+Note
+Rich Text
+contact.note
+Saved At
+Date
+contact.saved_at
+Last Visited
+Date
+contact.last_visited
+LinkScout ID
+Rich Text
+contact.id (used for dedup)
+
+9.3  Sync Architecture
+NOTION SYNC DATA FLOW
+  USER saves contact in LinkScout
+          |
+          v
+  storage.js -> save to chrome.storage.local (always first)
+          |
+          v
+  +------------------------+
+  | Notion sync enabled?  |---- NO ---> Done (V1 behaviour)
+  +-----------+-----------+
+              | YES
+              v
+  notion-sync.js -> query Notion: does page exist?
+  (filter by LinkScout ID property)
+              |
+      +-------+--------+
+      | NO             | YES
+      v                v
+  POST /v1/pages   PATCH /v1/pages/{page_id}
+  (create new)     (update existing)
+      |                |
+      +-------+--------+
+              v
+  Store Notion page_id in chrome.storage.local
+  (prevents duplicate pages on future updates)
+              |
+              v
+  Contact now accessible in Notion mobile app
+
+9.4  V2 File Structure
+V2 FILE STRUCTURE
+linkscout/
+|-- manifest.json
+|-- content/
+|   |-- content.js
+|   +-- selectors.js
+|-- sidepanel/
+|   |-- sidepanel.html
+|   |-- sidepanel.js
+|   +-- sidepanel.css
+|-- background/
+|   +-- service-worker.js
+|-- storage/
+|   +-- storage.js
+|-- sync/                        <-- NEW in V2
+|   +-- notion-sync.js               Notion API calls
+|-- settings/                    <-- NEW in V2
+|   |-- settings.html                Token + DB ID input UI
+|   +-- settings.js
++-- assets/
+    +-- icons/
+
+9.5  Notion API Reference
+notion-sync.js API CALLS
+// API BASE + VERSION
+const BASE = "https://api.notion.com/v1";
+const NOTION_VERSION = "2022-06-28";  // always pin this
+
+// Required headers for every request
+headers: {
+  "Authorization": `Bearer ${token}`,
+  "Content-Type": "application/json",
+  "Notion-Version": NOTION_VERSION,
+}
+
+// 1. CREATE a new contact page
+POST ${BASE}/pages
+body: { parent: { database_id: DB_ID }, properties: { ...contact } }
+
+// 2. UPDATE existing contact page
+PATCH ${BASE}/pages/${notion_page_id}
+body: { properties: { ...updated fields } }
+
+// 3. QUERY — check if contact already exists
+POST ${BASE}/databases/${DB_ID}/query
+body: {
+  filter: {
+    property: "LinkScout ID",
+    rich_text: { equals: contact.id }
+  }
+}
+
+// Rate limit: 3 requests/second
+// Bulk sync: add 400ms delay between each request
+
+9.6  Settings UI
+Field
+Description
+Validation
+Notion API Token
+From notion.so/my-integrations
+Must start with "secret_"
+Database ID
+32-char ID from Notion DB URL
+Must be 32 chars, hex
+Sync Mode
+Auto (on save) / Manual only
+Toggle switch
+Test Connection
+Calls Notion API to verify access
+Shows green/red result
+
+🔐  Security: The Notion token is stored in chrome.storage.local (Chrome-managed).
+    It never leaves your device except in direct HTTPS calls to api.notion.com.
+    Acceptable for personal use. Do NOT publish this extension publicly with sync
+    enabled — this architecture is personal-tool-only.
+
+9.7  V2 Functional Requirements
+Req ID
+Requirement
+Priority
+V2-FR-01
+Settings page — input and save Notion token + database ID
+P0
+V2-FR-02
+Test Connection button validates token before saving
+P0
+V2-FR-03
+On contact save, auto-push to Notion if sync enabled
+P0
+V2-FR-04
+On contact update, PATCH existing Notion page
+P0
+V2-FR-05
+Store Notion page_id per contact to prevent duplicates
+P0
+V2-FR-06
+Sync status per contact: synced / pending / failed
+P1
+V2-FR-07
+Auto-retry failed syncs on next extension open
+P1
+V2-FR-08
+Bulk sync — push all existing V1 contacts to Notion on setup
+P1
+V2-FR-09
+Sync toggle — disable without losing saved token
+P2
+V2-FR-10
+On delete in extension, archive (not delete) the Notion page
+P2
+
+9.8  V2 Risk Register
+Risk
+Likelihood
+Mitigation
+Notion API rate limit (3 req/sec) hit during bulk sync
+Medium
+Queue requests with 400ms delay between each
+User loses API token access
+Low
+Settings always editable — re-enter to restore
+Notion changes API schema
+Very low — stable since 2021
+Pin Notion-Version header to 2022-06-28
+Token exposed if device compromised
+Low
+Personal use only — document this clearly
+Notion free plan limits
+None for this use case
+API is fully free with no page/row limits
+
+9.9  V2 Build Milestones
+Milestone
+Deliverable
+Depends On
+V2-M1
+notion-sync.js — create and update functions working
+V1 complete
+V2-M2
+Settings UI — token input, test connection
+V2-M1
+V2-M3
+Auto-sync on save — every new contact pushed
+V2-M2
+V2-M4
+Update sync — changes propagate to Notion
+V2-M3
+V2-M5
+Bulk sync — push all existing contacts on first setup
+V2-M4
+V2-M6
+Sync status indicators + retry logic
+V2-M5
+
+
+10. Other V2 Features
+Firefox support — MV3 compatible manifest adjustments
+Company page capture — detect linkedin.com/company/* pages
+Reminder system — flag contacts not touched in 30+ days
+Timestamped notes history per contact
+LinkedIn post activity capture — save recent post snippet
+CSV/Excel export in addition to JSON
+Integration with companion Network Tracker dashboard app
+
+
+11. References
+Resource
+Link / Note
+Yale3 — Reference Chrome Extension
+github.com/KartikayKaul/Yale3
+Chrome MV3 Documentation
+developer.chrome.com/docs/extensions/mv3
+Chrome Side Panel API
+developer.chrome.com/docs/extensions/reference/sidePanel
+chrome.storage.local limits
+10MB per extension — ~10,000 contacts
+LinkedIn ToS — Data Scraping Policy
+linkedin.com/legal/user-agreement Section 8.2
+Notion API Reference
+developers.notion.com/reference/intro
+Notion Integration Setup Guide
+notion.so/my-integrations
+Notion API Version to pin
+2022-06-28
+Notion Rate Limits
+3 requests/second per integration token
+Network Tracker App (companion)
+Built in session — HTML/JS local CRM
+
+
+— End of Document —

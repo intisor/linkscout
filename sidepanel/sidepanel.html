@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>LinkScout CRM</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>LinkScout</h1>
+      <div class="stats-bar">
+        <span>Total: <b id="stat-total">0</b></span>
+      </div>
+    </header>
+
+    <main>
+      <!-- CAPTURE PREVIEW: Shows up when on a LinkedIn Profile -->
+      <section id="capture-panel" style="display: none;">
+        <h2 class="section-title">Profile Detected</h2>
+        <div class="card">
+          <h3 id="preview-name">Loading...</h3>
+          <p id="preview-headline" class="text-secondary text-sm">...</p>
+          <p id="preview-company" class="text-company text-sm">...</p>
+
+          <div class="form-group margin-top">
+            <label>Tags</label>
+            <div class="tags-container" id="tag-inputs">
+              <label><input type="checkbox" value="INTERNSHIP"> Internship</label>
+              <label><input type="checkbox" value="FREELANCE"> Freelance</label>
+              <label><input type="checkbox" value="NETWORK"> Network</label>
+              <label><input type="checkbox" value="WATCH"> Watch</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Company Stage</label>
+            <select id="preview-stage" class="form-input">
+              <option value="Scouting">Scouting</option>
+              <option value="Connected">Connected</option>
+              <option value="Talking">Talking</option>
+              <option value="Applied">Applied</option>
+              <option value="Done">Done</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Note</label>
+            <textarea id="preview-note" class="form-input" rows="3" maxlength="500" placeholder="Context or follow-up notes..."></textarea>
+          </div>
+
+          <button id="save-btn" class="btn btn-primary">Save Contact</button>
+          <p id="save-status" class="status-msg"></p>
+        </div>
+      </section>
+
+      <!-- DASHBOARD: Always visible -->
+      <section id="dashboard-panel">
+        <div class="toolbar">
+          <input type="text" id="search-input" class="form-input" placeholder="Search name, company, role...">
+          
+          <div class="filter-row">
+            <select id="filter-tag" class="form-input">
+              <option value="ALL">All Tags</option>
+              <option value="INTERNSHIP">Internship</option>
+              <option value="FREELANCE">Freelance</option>
+              <option value="NETWORK">Network</option>
+              <option value="WATCH">Watch</option>
+            </select>
+            
+            <select id="sort-by" class="form-input">
+              <option value="date_desc">Newest First</option>
+              <option value="date_asc">Oldest First</option>
+              <option value="name_asc">Name A-Z</option>
+            </select>
+          </div>
+          
+          <button id="export-btn" class="btn btn-secondary text-sm">Export JSON</button>
+        </div>
+
+        <div id="contact-list">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </section>
+    </main>
+  </div>
+  
+  <script src="../storage/storage.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
