@@ -92,6 +92,7 @@ main {
 .btn-primary {
   background-color: var(--primary);
   color: white;
+  margin-top: 8px;
 }
 
 .btn-primary:hover {
@@ -103,7 +104,7 @@ main {
   color: var(--text-secondary);
   border: 1px solid var(--text-secondary);
   padding: 6px 12px;
-  width: auto;
+  width: 100%;
 }
 
 .tags-container {
@@ -184,6 +185,15 @@ main {
   text-align: center;
   margin-top: 8px;
   color: #16a34a;
+}
+
+#refresh-capture-btn {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+#capture-status {
+  color: var(--text-secondary);
 }
 
 .text-company {

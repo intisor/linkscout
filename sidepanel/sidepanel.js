@@ -13,61 +13,169 @@ document.addEventListener("DOMContentLoaded", async () => {
   const filterTag = document.getElementById("filter-tag");
   const sortBy = document.getElementById("sort-by");
   const exportBtn = document.getElementById("export-btn");
+  const refreshCaptureBtn = document.getElementById("refresh-capture-btn");
+  const captureStatus = document.getElementById("capture-status");
+  const previewName = document.getElementById("preview-name");
+  const previewHeadline = document.getElementById("preview-headline");
+  const previewCompany = document.getElementById("preview-company");
+  const previewStage = document.getElementById("preview-stage");
+  const previewNote = document.getElementById("preview-note");
 
   // On Load: Render Dashboard & Check Active Tab
   await refreshDashboard();
-  checkActiveTab();
+  await checkActiveTab();
+
+  function safeString(value) {
+    return typeof value === "string" ? value : "";
+  }
+
+  function normalizeContact(contact) {
+    return {
+      ...contact,
+      name: safeString(contact.name) || "—",
+      headline: safeString(contact.headline) || "—",
+      company: safeString(contact.company) || "—",
+      profile_url: safeString(contact.profile_url),
+      company_stage: safeString(contact.company_stage) || "Scouting",
+      note: safeString(contact.note),
+      tags: Array.isArray(contact.tags) ? contact.tags : []
+    };
+  }
+
+  function isLinkedInProfileUrl(url) {
+    return /^https?:\/\/(www\.)?linkedin\.com\/in\//i.test(safeString(url));
+  }
+
+  function hasProfileSignal(profile) {
+    const name = safeString(profile?.name).trim();
+    const hasSecondary = [profile?.headline, profile?.company, profile?.location, profile?.about]
+      .map((v) => safeString(v).trim())
+      .some((v) => v && v !== "—");
+    return name && name !== "—" && hasSecondary;
+  }
+
+  function setCaptureBusy(isBusy, text = "") {
+    refreshCaptureBtn.disabled = isBusy;
+    saveBtn.disabled = isBusy;
+    if (text) {
+      captureStatus.innerText = text;
+    }
+  }
 
   // 1. Check if the active tab is a LinkedIn profile
   async function checkActiveTab() {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    let tab;
+    try {
+      [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    } catch (error) {
+      capturePanel.style.display = "none";
+      previewName.innerText = "Could not read current tab. Ensure Tabs permission is enabled.";
+      console.warn("LinkScout: tabs.query failed", error);
+      return;
+    }
     
-    if (tab && tab.url && tab.url.includes("linkedin.com/in/")) {
+    if (tab && isLinkedInProfileUrl(tab.url)) {
       capturePanel.style.display = "block";
-      
-      // Inject content scripts explicitly to ensure they are available in case tab was manually reloaded
-      try {
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["content/selectors.js", "content/content.js"]
-        });
-      } catch (err) {
-        console.log("Scripts might already be injected.", err);
-      }
 
-      // Request data via message
-      chrome.tabs.sendMessage(tab.id, { type: "CAPTURE_PROFILE" }, (response) => {
-        if (response && response.success) {
-          currentProfile = response.data;
-          renderPreview(currentProfile);
-        } else {
-          document.getElementById("preview-name").innerText = "Failed to extract profile. Refresh tab.";
-        }
-      });
+      await captureProfileFromTab(tab.id);
     } else {
       capturePanel.style.display = "none";
     }
   }
 
+  async function captureProfileFromTab(tabId, forceRefresh = false) {
+    previewName.innerText = "Reading profile...";
+    previewHeadline.innerText = "";
+    previewCompany.innerText = "";
+    setCaptureBusy(true, forceRefresh ? "Refreshing profile capture..." : "Reading profile capture...");
+
+    // Inject content scripts explicitly to ensure they are available in case tab was manually reloaded
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ["content/selectors.js", "content/content.js"]
+      });
+    } catch (err) {
+      console.log("Scripts might already be injected.", err);
+    }
+
+    const response = await new Promise((resolve) => {
+      chrome.tabs.sendMessage(
+        tabId,
+        {
+          type: "CAPTURE_PROFILE",
+          forceRefresh,
+          attempts: forceRefresh ? 12 : 6,
+          delayMs: 350
+        },
+        (result) => {
+          if (chrome.runtime.lastError) {
+            resolve({ success: false, error: chrome.runtime.lastError.message });
+            return;
+          }
+          resolve(result || { success: false });
+        }
+      );
+    });
+
+    if (response && response.success) {
+      currentProfile = normalizeContact(response.data || {});
+      renderPreview(currentProfile);
+
+      if (hasProfileSignal(currentProfile)) {
+        saveBtn.disabled = false;
+        captureStatus.innerText = response?.meta?.ready
+          ? "Profile captured."
+          : "Partial profile captured. You can refresh to improve it.";
+      } else {
+        currentProfile = null;
+        saveBtn.disabled = true;
+        captureStatus.innerText = "Profile still loading on LinkedIn. Click Refresh Capture in 1-2 seconds.";
+      }
+
+      refreshCaptureBtn.disabled = false;
+      return;
+    }
+
+    previewName.innerText = "Unable to read profile fields yet.";
+    previewHeadline.innerText = "Click Refresh Capture after the profile fully loads.";
+    previewCompany.innerText = "— • —";
+    currentProfile = null;
+    saveBtn.disabled = true;
+    refreshCaptureBtn.disabled = false;
+    captureStatus.innerText = "Capture failed. Reload LinkedIn profile, then click Refresh Capture.";
+    if (response?.error) {
+      console.warn("LinkScout: capture failed", response.error);
+    }
+  }
+
   // 2. Render Capture Preview
   function renderPreview(profile) {
-    document.getElementById("preview-name").innerText = profile.name;
-    document.getElementById("preview-headline").innerText = profile.headline;
-    document.getElementById("preview-company").innerText = `${profile.company} • ${profile.location}`;
+    previewName.innerText = profile.name;
+    previewHeadline.innerText = profile.headline;
+    previewCompany.innerText = `${profile.company} • ${safeString(profile.location) || "—"}`;
     
     // Check if already in storage to pre-fill note and tags
-    const existing = allContacts.find(c => c.profile_url === profile.profile_url);
-    if(existing) {
-      document.getElementById("preview-note").value = existing.note || "";
-      document.getElementById("preview-stage").value = existing.company_stage || "Scouting";
+    const existing = allContacts.find((c) => c.profile_url && c.profile_url === profile.profile_url);
+    if (existing) {
+      previewNote.value = safeString(existing.note);
+      previewStage.value = safeString(existing.company_stage) || "Scouting";
       
-      document.querySelectorAll(".tags-container input[type='checkbox']").forEach(cb => {
-        cb.checked = existing.tags.includes(cb.value);
+      document.querySelectorAll(".tags-container input[type='checkbox']").forEach((cb) => {
+        cb.checked = (existing.tags || []).includes(cb.value);
       });
+
       // Merge IDs to update
       currentProfile.id = existing.id;
       currentProfile.saved_at = existing.saved_at;
       saveBtn.innerText = "Update Contact";
+    } else {
+      previewNote.value = "";
+      previewStage.value = "Scouting";
+      document.querySelectorAll(".tags-container input[type='checkbox']").forEach((cb) => {
+        cb.checked = false;
+      });
+      saveBtn.innerText = "Save Contact";
     }
   }
 
@@ -76,13 +184,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!currentProfile) return;
 
     // Get input data
-    const selectedTags = Array.from(document.querySelectorAll(".tags-container input[type='checkbox']:checked")).map(cb => cb.value);
-    const stage = document.getElementById("preview-stage").value;
-    const note = document.getElementById("preview-note").value;
+    const selectedTags = Array.from(document.querySelectorAll(".tags-container input[type='checkbox']:checked")).map((cb) => cb.value);
+    const stage = previewStage.value;
+    const note = previewNote.value.slice(0, 500);
 
     currentProfile.tags = selectedTags;
     currentProfile.company_stage = stage;
     currentProfile.note = note;
+    currentProfile.updated_at = new Date().toISOString();
 
     await StorageManager.saveContact(currentProfile);
     
@@ -95,7 +204,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // 4. Dashboard Sync
   async function refreshDashboard() {
-    allContacts = await StorageManager.getAllContacts();
+    allContacts = (await StorageManager.getAllContacts()).map(normalizeContact);
     document.getElementById("stat-total").innerText = allContacts.length;
     renderContactList();
   }
@@ -104,13 +213,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     const listEl = document.getElementById("contact-list");
     listEl.innerHTML = "";
 
-    const query = searchInput.value.toLowerCase();
+    const query = safeString(searchInput.value).toLowerCase();
     const activeTag = filterTag.value;
     const activeSort = sortBy.value;
 
-    let filtered = allContacts.filter(c => {
-      const matchSearch = c.name.toLowerCase().includes(query) || c.company.toLowerCase().includes(query) || c.headline.toLowerCase().includes(query);
-      const matchTag = activeTag === "ALL" || c.tags.includes(activeTag);
+    let filtered = allContacts.filter((c) => {
+      const name = safeString(c.name).toLowerCase();
+      const company = safeString(c.company).toLowerCase();
+      const headline = safeString(c.headline).toLowerCase();
+      const matchSearch = name.includes(query) || company.includes(query) || headline.includes(query);
+      const matchTag = activeTag === "ALL" || (c.tags || []).includes(activeTag);
       return matchSearch && matchTag;
     });
 
@@ -122,25 +234,55 @@ document.addEventListener("DOMContentLoaded", async () => {
       return 0;
     });
 
-    filtered.forEach(contact => {
+    filtered.forEach((contact) => {
       const card = document.createElement("div");
       card.className = "contact-card";
-      
-      const tagsHtml = contact.tags.map(t => `<span class="tag-badge">${t}</span>`).join('');
-      
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between;">
-          <h4 data-url="${contact.profile_url}">${contact.name}</h4>
-          <span style="font-size:10px; color:#999;">${new Date(contact.saved_at).toLocaleDateString()}</span>
-        </div>
-        <p>${contact.headline}</p>
-        <p class="text-company" style="margin-top:4px;">${contact.company} <span style="font-weight:normal; color:#666;">• Stage: ${contact.company_stage}</span></p>
-        <div class="contact-tags">${tagsHtml}</div>
-      `;
+
+      const topRow = document.createElement("div");
+      topRow.style.display = "flex";
+      topRow.style.justifyContent = "space-between";
+
+      const title = document.createElement("h4");
+      title.setAttribute("data-url", contact.profile_url || "");
+      title.textContent = contact.name || "—";
+
+      const date = document.createElement("span");
+      date.style.fontSize = "10px";
+      date.style.color = "#999";
+      date.textContent = new Date(contact.saved_at).toLocaleDateString();
+
+      topRow.appendChild(title);
+      topRow.appendChild(date);
+
+      const headline = document.createElement("p");
+      headline.textContent = contact.headline || "—";
+
+      const company = document.createElement("p");
+      company.className = "text-company";
+      company.style.marginTop = "4px";
+      company.textContent = `${contact.company || "—"} • Stage: ${contact.company_stage || "Scouting"}`;
+
+      const tags = document.createElement("div");
+      tags.className = "contact-tags";
+      (contact.tags || []).forEach((tag) => {
+        const tagNode = document.createElement("span");
+        tagNode.className = "tag-badge";
+        tagNode.textContent = tag;
+        tags.appendChild(tagNode);
+      });
+
+      card.appendChild(topRow);
+      card.appendChild(headline);
+      card.appendChild(company);
+      card.appendChild(tags);
 
       // Open tab on click
       card.querySelector("h4").addEventListener("click", (e) => {
-        chrome.tabs.create({ url: e.target.getAttribute("data-url") });
+        const url = e.target.getAttribute("data-url") || "";
+        if (url) {
+          chrome.tabs.create({ url });
+          StorageManager.touchLastVisited(contact.id);
+        }
       });
 
       listEl.appendChild(card);
@@ -155,6 +297,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   searchInput.addEventListener("input", renderContactList);
   filterTag.addEventListener("change", renderContactList);
   sortBy.addEventListener("change", renderContactList);
+
+  refreshCaptureBtn.addEventListener("click", async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !isLinkedInProfileUrl(tab.url)) {
+      previewName.innerText = "Open a LinkedIn profile tab first.";
+      previewHeadline.innerText = "";
+      previewCompany.innerText = "";
+      captureStatus.innerText = "No active LinkedIn profile tab found.";
+      return;
+    }
+
+    await captureProfileFromTab(tab.id, true);
+  });
 
   // 5. JSON Export (FR-22)
   exportBtn.addEventListener("click", () => {
