@@ -164,6 +164,11 @@ main {
   color: var(--text-secondary);
 }
 
+.contact-card a,
+#preview-company-link {
+  color: var(--primary);
+}
+
 .contact-tags {
   margin-top: 8px;
   display: flex;
@@ -190,6 +195,27 @@ main {
 #refresh-capture-btn {
   width: 100%;
   margin-bottom: 8px;
+}
+
+#inspect-payload-btn,
+#copy-payload-btn {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.debug-panel {
+  margin-top: 8px;
+  max-height: 180px;
+  overflow: auto;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #334155;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 #capture-status {

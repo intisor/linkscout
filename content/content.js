@@ -77,22 +77,98 @@ function normalizeNameCandidate(text) {
 
 function normalizeLocationCandidate(text) {
     if (!text) return "—";
-    const firstChunk = normalizeText(text).split("·")[0].trim();
-    const cleaned = firstChunk.replace(/\bcontact info\b/i, "").trim();
+    const firstChunk = normalizeText(text).split(/[·•]/)[0].trim();
+    const cleaned = firstChunk
+        .replace(/\bcontact info\b/i, "")
+        .replace(/[\-–—|]+$/g, "")
+        .trim();
     return cleaned || "—";
+}
+
+function normalizeHeadlineCandidate(text) {
+    if (!text) return "—";
+    const cleaned = normalizeText(text)
+        .replace(/\s*[-–—]?\s*[·•]\s*[-–—]?\s*/g, " | ")
+        .replace(/\s*\|\s*/g, " | ")
+        .replace(/(\s\|\s)+/g, " | ")
+        .replace(/^[\|\-–—\s]+|[\|\-–—\s]+$/g, "")
+        .trim();
+    return cleaned || "—";
+}
+
+function normalizeRoleCandidate(text) {
+    if (!text) return "—";
+    const cleaned = normalizeText(text)
+        .replace(/^(?:…|\.\.\.)\s*more\b/i, "")
+        .replace(/[\-–—|]+$/g, "")
+        .trim();
+    return cleaned || "—";
+}
+
+function normalizeAboutCandidate(text) {
+    if (!text) return "—";
+    const cleaned = normalizeText(text)
+        .replace(/^about\s*/i, "")
+        .replace(/(?:…|\.\.\.)\s*more$/i, "")
+        .replace(/\bmore$/i, "")
+        .trim();
+    return cleaned || "—";
+}
+
+function normalizeCompanyCandidate(text) {
+    if (!text) return "—";
+    const normalized = normalizeText(text);
+
+    const firstChunk = normalized.split(/[·•|]/)[0].trim();
+    const withoutNoise = firstChunk
+        .replace(/^(?:…|\.\.\.)\s*more\b/i, "")
+        .replace(/\b(Full-time|Part-time|Self-employed|Contract|Internship|Freelance|Temporary)\b/i, "")
+        .replace(/\bcontact info\b/i, "")
+        .replace(/[\-–—|]+$/g, "")
+        .trim();
+
+    return withoutNoise || "—";
+}
+
+function normalizeCompanyUrlCandidate(href) {
+    if (!href) return "";
+    try {
+        const url = new URL(href, window.location.origin);
+        const clean = `${url.origin}${url.pathname}`;
+        if (/^https:\/\/(www\.)?linkedin\.com\/(company|school)\//i.test(clean)) {
+            return clean;
+        }
+        return "";
+    } catch {
+        return "";
+    }
 }
 
 function textLooksLikeRole(text) {
     return /(engineer|developer|architect|officer|consultant|manager|lead|founder|coach|director|ceo|cto|principal)/i.test(text || "");
 }
 
-function isValidCompanyCandidate(text) {
+function isValidRoleCandidate(text) {
     const value = normalizeText(text);
     if (!value || value === "—") return false;
+    if (value.length < 3 || value.length > 100) return false;
+    if (/^(experience|show all|more|…\s*more)$/i.test(value)) return false;
+    if (/\d{4}|\b(?:yrs?|mos?|present)\b/i.test(value)) return false;
+    if (/[,]/.test(value) && value.split(",").length > 2) return false;
+    if (/followers?|connections?|skills?|recommendation/i.test(value)) return false;
+    return textLooksLikeRole(value);
+}
+
+function isValidCompanyCandidate(text) {
+    const value = normalizeCompanyCandidate(text);
+    if (!value || value === "—") return false;
     if (value.length < 2 || value.length > 90) return false;
-    if (/^(\.{2,}|…\s*more|more|show all)$/i.test(value)) return false;
+    if (/^(\.{2,}|…\s*more|more|show all|show job)$/i.test(value)) return false;
+    if (/\bmore\b/i.test(value) && value.split(/\s+/).length <= 2) return false;
     if (/(followers?|connections?|contact info|recommendation|skills?)/i.test(value)) return false;
     if (/\b(present|remote|hybrid)\b/i.test(value)) return false;
+    if (/^(hiring|profile enhanced)/i.test(value)) return false;
+    if (textLooksLikeRole(value) && value.split(/\s+/).length <= 5) return false;
     return true;
 }
 
@@ -159,7 +235,7 @@ function extractTopCardFromSections() {
         return true;
     });
     if (headlinePipeCandidate) {
-        result.headline = normalizeText(headlinePipeCandidate);
+        result.headline = normalizeHeadlineCandidate(headlinePipeCandidate);
         return result;
     }
 
@@ -171,7 +247,7 @@ function extractTopCardFromSections() {
         if (/\b(1st|2nd|3rd)\b/i.test(value)) return false;
         return true;
     });
-    if (headlineCandidate) result.headline = headlineCandidate;
+    if (headlineCandidate) result.headline = normalizeHeadlineCandidate(headlineCandidate);
 
     return result;
 }
@@ -202,7 +278,7 @@ function extractTopCardFallback() {
             .filter(Boolean);
 
         const headline = textBlocks.find(textLooksLikeHeadline);
-        if (headline) result.headline = headline;
+        if (headline) result.headline = normalizeHeadlineCandidate(headline);
 
         const location = textBlocks.find((text) => textLooksLikeLocation(normalizeLocationCandidate(text)));
         if (location) result.location = normalizeLocationCandidate(location);
@@ -225,7 +301,7 @@ function extractTopCardFallback() {
     if (result.headline === "—") {
         const desc = normalizeText(document.querySelector("meta[name='description']")?.getAttribute("content"));
         if (textLooksLikeHeadline(desc)) {
-            result.headline = desc;
+            result.headline = normalizeHeadlineCandidate(desc);
         }
     }
 
@@ -247,8 +323,22 @@ function extractAboutFallback() {
         .filter((text) => !/^top skills/i.test(text));
 
     if (!candidates.length) return "—";
-    const longCandidate = candidates.find((text) => text.length > 90);
-    return longCandidate || candidates[0] || "—";
+    const normalizedCandidates = candidates.map((text) => normalizeAboutCandidate(text)).filter((text) => text !== "—");
+    if (!normalizedCandidates.length) return "—";
+    const longCandidate = normalizedCandidates.find((text) => text.length > 90);
+    return longCandidate || normalizedCandidates[0] || "—";
+}
+
+function extractLocationFromExperienceFallback() {
+    const experienceSection = getSectionByHeading(/^experience$/i) || getSectionByHeading(/experience/i);
+    if (!experienceSection) return "—";
+
+    const texts = getVisibleTextCandidates(experienceSection.section)
+        .map((text) => normalizeLocationCandidate(text))
+        .filter((text) => textLooksLikeLocation(text))
+        .filter((text) => !/\bremote\b/i.test(text));
+
+    return texts[0] || "—";
 }
 
 function extractCompanyFromExperienceFallback() {
@@ -262,12 +352,13 @@ function extractCompanyFromExperienceFallback() {
         .filter((text) => !/^\d/.test(text))
         .filter((text) => !/\d{4}/.test(text));
 
-    const employmentLines = texts.filter((text) => /\s·\s(Full-time|Part-time|Self-employed|Contract|Internship|Freelance|Temporary)/i.test(text));
+    const employmentTypeRegex = /(Full-time|Part-time|Self-employed|Contract|Internship|Freelance|Temporary)/i;
+    const employmentLines = texts.filter((text) => employmentTypeRegex.test(text));
     for (const line of employmentLines) {
-        const raw = normalizeText(line.split(" · ")[0]);
-        const cleaned = raw
-            .replace(/(Full-time|Part-time|Self-employed|Contract|Internship|Freelance|Temporary)$/i, "")
-            .trim();
+        const lineText = normalizeText(line);
+        const match = lineText.match(/^(.+?)(?:\s*[·•|\-]?\s*)(Full-time|Part-time|Self-employed|Contract|Internship|Freelance|Temporary)\b/i);
+        const raw = match ? match[1] : lineText.split(/[·•]/)[0];
+        const cleaned = normalizeCompanyCandidate(raw);
         if (cleaned && !textLooksLikeRole(cleaned) && isValidCompanyCandidate(cleaned)) {
             return cleaned;
         }
@@ -275,7 +366,7 @@ function extractCompanyFromExperienceFallback() {
 
     const atCandidate = texts.find((text) => /( at | @ )/i.test(text));
     if (atCandidate) {
-        const atCompany = normalizeText(atCandidate.split(/ at | @ /i).pop()) || "—";
+        const atCompany = normalizeCompanyCandidate(atCandidate.split(/ at | @ /i).pop()) || "—";
         if (isValidCompanyCandidate(atCompany)) {
             return atCompany;
         }
@@ -289,7 +380,43 @@ function extractCompanyFromExperienceFallback() {
         return text.split(/\s+/).length <= 8;
     });
 
-    return companyCandidate || "—";
+    return normalizeCompanyCandidate(companyCandidate) || "—";
+}
+
+function extractCompanyLinkFromExperienceFallback() {
+    const experienceSection = getSectionByHeading(/^experience$/i) || getSectionByHeading(/experience/i);
+    if (!experienceSection) return "";
+
+    const anchors = Array.from(experienceSection.section.querySelectorAll("a[href]"));
+    for (const anchor of anchors) {
+        const normalized = normalizeCompanyUrlCandidate(anchor.getAttribute("href"));
+        if (normalized) return normalized;
+    }
+
+    return "";
+}
+
+function extractRoleFromExperienceFallback() {
+    const experienceSection = getSectionByHeading(/^experience$/i) || getSectionByHeading(/experience/i);
+    if (!experienceSection) return "—";
+
+    const texts = getVisibleTextCandidates(experienceSection.section)
+        .filter((text) => text.length >= 3 && text.length <= 100)
+        .filter((text) => !/^(experience|show all|more|…\s*more)$/i.test(text));
+
+    const direct = texts.find((text) => isValidRoleCandidate(text));
+    if (direct) return normalizeRoleCandidate(direct);
+
+    const combined = texts.find((text) =>
+        /(engineer|developer|architect|officer|consultant|manager|lead|founder|coach|director|ceo|cto|principal)/i.test(text)
+    );
+    if (combined) {
+        const split = combined.split(/[·•|]/).map((part) => normalizeRoleCandidate(part));
+        const rolePart = split.find((part) => isValidRoleCandidate(part));
+        if (rolePart) return rolePart;
+    }
+
+    return "—";
 }
 
 function sleep(ms) {
@@ -336,6 +463,8 @@ function getBasicProfileData() {
         const aboutFallback = extractAboutFallback();
         if (aboutFallback !== "—") data.about = aboutFallback;
     }
+
+    data.about = normalizeAboutCandidate(data.about);
     
     // Sometimes 'about' requires clicking 'show more' or is hidden, we just grab what we can
     if (data.about.length > 300) {
@@ -348,7 +477,7 @@ function getBasicProfileData() {
 // 2. Extract Most Recent Experience Data
 function getRecentExperienceData() {
     const expNode = getExperienceSection();
-    if (!expNode) return { company: "—", role: "—" };
+    if (!expNode) return { company: "—", role: "—", company_url: "" };
 
     const itemSelector = getSelectorList(window.SELECTORS?.experience?.item || []);
     let firstLi = null;
@@ -359,7 +488,7 @@ function getRecentExperienceData() {
     if (!firstLi) {
         firstLi = expNode.querySelector("li");
     }
-    if (!firstLi) return { company: "—", role: "—" };
+    if (!firstLi) return { company: "—", role: "—", company_url: "" };
     
     // Check if it's a multi-role company block (e.g. user got promoted within same company)
     const nestedUL = firstLi.querySelector("ul");
@@ -367,6 +496,7 @@ function getRecentExperienceData() {
 
     let company = "—";
     let role = "—";
+    let companyUrl = "";
 
     if (isMultiRole) {
         company = queryFirstText(firstLi, window.SELECTORS?.experience?.multiRole?.companyName, "—").split("\n")[0];
@@ -375,36 +505,53 @@ function getRecentExperienceData() {
         company = queryFirstText(firstLi, window.SELECTORS?.experience?.companyAndType, "—");
         role = queryFirstText(firstLi, window.SELECTORS?.experience?.jobTitle, "—");
         // "CompanyName · Full-time" -> "CompanyName"
-        company = company.split(" · ")[0] || "—";
+        company = company.split(/[·•]/)[0] || "—";
     }
+
+    const companyAnchor = firstLi.querySelector("a[href*='/company/'], a[href*='/school/']");
+    companyUrl = normalizeCompanyUrlCandidate(companyAnchor?.getAttribute("href"));
+
+    company = normalizeCompanyCandidate(company);
 
     if (!isValidCompanyCandidate(company)) {
         company = "—";
     }
 
-    return { company, role };
+    return { company, role, company_url: companyUrl };
 }
 
 // 3. Assemble Full Payload
 function extractFullProfile() {
     const basicInfo = getBasicProfileData();
     const normalizedName = normalizeNameCandidate(basicInfo.name);
-    const normalizedLocation = normalizeLocationCandidate(basicInfo.location);
+    const fallbackLocation = extractLocationFromExperienceFallback();
+    const normalizedLocation = normalizeLocationCandidate(
+        basicInfo.location !== "—" ? basicInfo.location : fallbackLocation
+    );
+    const normalizedHeadline = normalizeHeadlineCandidate(basicInfo.headline);
     const expInfo = getRecentExperienceData();
-    const headlineCompanyMatch = basicInfo.headline.match(/(?:at|@)\s+(.+)$/i);
+    const fallbackRole = extractRoleFromExperienceFallback();
+    const normalizedRole = isValidRoleCandidate(expInfo.role)
+        ? normalizeRoleCandidate(expInfo.role)
+        : normalizeRoleCandidate(fallbackRole);
+    const headlineCompanyMatch = normalizedHeadline.match(/(?:at|@)\s+(.+)$/i);
     const fallbackCompany = headlineCompanyMatch ? normalizeText(headlineCompanyMatch[1]) : "—";
     const experienceFallbackCompany = extractCompanyFromExperienceFallback();
+    const experienceFallbackCompanyUrl = extractCompanyLinkFromExperienceFallback();
     const company = isValidCompanyCandidate(expInfo.company)
-        ? expInfo.company
+        ? normalizeCompanyCandidate(expInfo.company)
         : (isValidCompanyCandidate(experienceFallbackCompany)
-            ? experienceFallbackCompany
-            : (isValidCompanyCandidate(fallbackCompany) ? fallbackCompany : "—"));
+            ? normalizeCompanyCandidate(experienceFallbackCompany)
+            : (isValidCompanyCandidate(fallbackCompany) ? normalizeCompanyCandidate(fallbackCompany) : "—"));
+    const companyUrl = normalizeCompanyUrlCandidate(expInfo.company_url) || normalizeCompanyUrlCandidate(experienceFallbackCompanyUrl);
 
     return {
         id: "ls_" + Date.now().toString() + "_" + Math.random().toString(36).substring(2, 7),
         name: normalizedName,
-        headline: basicInfo.headline,
+        headline: normalizedHeadline,
+        experience_role: normalizedRole,
         company,
+        company_url: companyUrl,
         location: normalizedLocation,
         about: basicInfo.about,
         profile_url: basicInfo.profile_url,
@@ -414,6 +561,23 @@ function extractFullProfile() {
         saved_at: new Date().toISOString(),
         last_visited: new Date().toISOString(),
         updated_at: new Date().toISOString()
+    };
+}
+
+function buildDebugPayload(profile) {
+    const sectionHeadings = getSectionSnapshots().map((entry) => entry.heading || "(no heading)");
+    const experienceSection = getExperienceSection();
+    const experienceTexts = experienceSection ? getVisibleTextCandidates(experienceSection).slice(0, 80) : [];
+    const aboutSection = getSectionByHeading(/^about$/i) || getSectionByHeading(/about/i);
+    const aboutTexts = aboutSection ? getVisibleTextCandidates(aboutSection.section).slice(0, 40) : [];
+
+    return {
+        url: window.location.href,
+        timestamp: new Date().toISOString(),
+        sectionHeadings,
+        profileSnapshot: profile,
+        experienceTexts,
+        aboutTexts
     };
 }
 
@@ -431,11 +595,12 @@ async function extractWithRetry(options = {}) {
     const attempts = Number(options.attempts) || (forceRefresh ? 10 : 5);
     const delayMs = Number(options.delayMs) || 350;
 
+    const includeDebug = Boolean(options.debug);
     let latest = null;
     for (let i = 0; i < attempts; i += 1) {
         latest = extractFullProfile();
         if (hasProfileSignal(latest)) {
-            return {
+            const payload = {
                 success: true,
                 data: latest,
                 meta: {
@@ -444,6 +609,12 @@ async function extractWithRetry(options = {}) {
                     attempts
                 }
             };
+            if (includeDebug) {
+                payload.debug = buildDebugPayload(latest);
+            }
+            return {
+                ...payload
+            };
         }
 
         if (i < attempts - 1) {
@@ -451,7 +622,7 @@ async function extractWithRetry(options = {}) {
         }
     }
 
-    return {
+    const payload = {
         success: true,
         data: latest || extractFullProfile(),
         meta: {
@@ -460,6 +631,10 @@ async function extractWithRetry(options = {}) {
             attempts
         }
     };
+    if (includeDebug) {
+        payload.debug = buildDebugPayload(payload.data);
+    }
+    return payload;
 }
 
 // Listen for messages from the sidebar or background script to trigger extraction

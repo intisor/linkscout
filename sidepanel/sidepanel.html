@@ -21,7 +21,9 @@
         <div class="card">
           <h3 id="preview-name">Loading...</h3>
           <p id="preview-headline" class="text-secondary text-sm">...</p>
+          <p id="preview-role" class="text-secondary text-sm">...</p>
           <p id="preview-company" class="text-company text-sm">...</p>
+          <p id="preview-company-link" class="text-secondary text-sm"></p>
 
           <div class="form-group margin-top">
             <label>Tags</label>
@@ -50,7 +52,10 @@
           </div>
 
           <button id="refresh-capture-btn" class="btn btn-secondary">Refresh Capture</button>
+          <button id="inspect-payload-btn" class="btn btn-secondary">Inspect DOM Payload</button>
+          <button id="copy-payload-btn" class="btn btn-secondary" style="display:none;">Copy Payload</button>
           <button id="save-btn" class="btn btn-primary">Save Contact</button>
+          <pre id="payload-debug" class="debug-panel" style="display:none;"></pre>
           <p id="capture-status" class="status-msg"></p>
           <p id="save-status" class="status-msg"></p>
         </div>
