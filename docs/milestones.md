@@ -3,6 +3,10 @@
 **Owner:** Abdulawwal Intisor
 **Visibility:** private
 
+## Execution Scope
+**Purpose:** This file is the task-level execution tracker.
+**Strategy Source:** docs/project-plan.md
+
 ## Milestone: M1 - Setup
 **Due Date:** 2026-03-21
 **Status:** Completed
@@ -207,13 +211,3 @@
 ## V2 Preview (PRD Section 9)
 **Status:** Deferred
 **Scope:** Optional Notion sync with token + database settings, create/update syncing, retry queue, and sync status.
-
-## Permanently Cut
-- Relationship Heat Map
-- Warm Intro Finder
-- Reconnect Nudges
-- Pre-Outreach Brief Card
-- Smart Note Prompts
-- Swipe Triage Mode
-- Seed-to-Action Pipeline
-- Substack Connection
