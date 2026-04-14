@@ -51,13 +51,98 @@
             <textarea id="preview-note" class="form-input" rows="3" maxlength="500" placeholder="Context or follow-up notes..."></textarea>
           </div>
 
+          <div class="form-group">
+            <label>Why Saved (Integrity)</label>
+            <textarea id="preview-why-saved" class="form-input" rows="2" maxlength="280" placeholder="Why this contact matters..."></textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Next Follow-Up</label>
+              <input id="preview-follow-up" class="form-input" type="date">
+            </div>
+
+            <div class="form-group">
+              <label>Earning Potential</label>
+              <select id="preview-earning" class="form-input">
+                <option value="Unknown">Unknown</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Outreach Playbook</label>
+              <select id="preview-playbook" class="form-input">
+                <option value="Warm Intro">Warm Intro</option>
+                <option value="Value First">Value First</option>
+                <option value="Quick Ask">Quick Ask</option>
+                <option value="Reactivation">Reactivation</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Intro Request Status</label>
+              <select id="preview-intro-status" class="form-input">
+                <option value="Not Requested">Not Requested</option>
+                <option value="Requested">Requested</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Declined">Declined</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Intro Target</label>
+            <input id="preview-intro-target" class="form-input" type="text" maxlength="120" placeholder="Who should introduce you?">
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label>Nigeria/Africa Radar</label>
+              <select id="preview-radar" class="form-input">
+                <option value="GLOBAL">Global</option>
+                <option value="NIGERIA">Nigeria</option>
+                <option value="AFRICA">Africa</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>WUR Track</label>
+              <select id="preview-wur" class="form-input">
+                <option value="None">None</option>
+                <option value="Watch">Watch</option>
+                <option value="Apply">Apply</option>
+                <option value="Active">Active</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Credibility Builder Log (one line per item)</label>
+            <textarea id="preview-credibility" class="form-input" rows="2" maxlength="280" placeholder="Portfolio update\nPublic post\nRecommendation"></textarea>
+          </div>
+
+          <label class="inline-check"><input type="checkbox" id="preview-posted-alert"> They posted recently (manual visit signal)</label>
+
           <button id="refresh-capture-btn" class="btn btn-secondary">Refresh Capture</button>
           <button id="inspect-payload-btn" class="btn btn-secondary">Inspect DOM Payload</button>
           <button id="copy-payload-btn" class="btn btn-secondary" style="display:none;">Copy Payload</button>
+          <select id="import-mode" class="form-input text-sm" aria-label="Import conflict mode">
+            <option value="merge">Import Mode: Merge Existing</option>
+            <option value="skip">Import Mode: Skip Existing</option>
+            <option value="replace">Import Mode: Replace Existing</option>
+          </select>
+          <button id="import-btn" class="btn btn-secondary text-sm">Import JSON</button>
           <button id="save-btn" class="btn btn-primary">Save Contact</button>
+          <input id="import-input" type="file" accept="application/json,.json" style="display:none;" />
           <pre id="payload-debug" class="debug-panel" style="display:none;"></pre>
           <p id="capture-status" class="status-msg"></p>
           <p id="save-status" class="status-msg"></p>
+          <p id="import-status" class="status-msg"></p>
         </div>
       </section>
 
@@ -85,9 +170,81 @@
           <button id="export-btn" class="btn btn-secondary text-sm">Export JSON</button>
         </div>
 
+        <section class="card compact-card">
+          <h3 class="section-title">Notion Auto Sync</h3>
+          <div class="form-group">
+            <label>Notion Token</label>
+            <input id="notion-token" class="form-input" type="password" placeholder="secret_xxx">
+          </div>
+          <div class="form-group">
+            <label>Database ID</label>
+            <input id="notion-database-id" class="form-input" type="text" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+          </div>
+          <div class="grid-2">
+            <label class="inline-check"><input type="checkbox" id="notion-enabled"> Enable Sync</label>
+            <label class="inline-check"><input type="checkbox" id="notion-auto-sync"> Background Auto Sync</label>
+          </div>
+          <div class="grid-2">
+            <label class="inline-check"><input type="checkbox" id="notion-sync-on-save"> Sync on Save</label>
+            <div class="form-group">
+              <label>Interval (minutes)</label>
+              <input id="notion-interval" class="form-input" type="number" min="1" value="15">
+            </div>
+          </div>
+          <div class="grid-2">
+            <button id="notion-save-settings" class="btn btn-secondary text-sm">Save Notion Settings</button>
+            <button id="notion-test-connection" class="btn btn-secondary text-sm">Test Connection</button>
+          </div>
+          <div class="grid-2 margin-top-small">
+            <button id="notion-sync-now" class="btn btn-secondary text-sm">Sync All Now</button>
+            <button id="notion-clear-logs" class="btn btn-secondary text-sm">Clear Sync Logs</button>
+          </div>
+          <p id="notion-sync-status" class="status-msg"></p>
+          <div id="notion-log-list" class="sync-log-list"></div>
+        </section>
+
         <div id="contact-list">
           <!-- Populated dynamically via JS -->
         </div>
+
+        <section class="insight-grid margin-top">
+          <div class="card compact-card">
+            <h3 class="section-title">Integrity Check</h3>
+            <div id="integrity-list"></div>
+          </div>
+          <div class="card compact-card">
+            <h3 class="section-title">Memory Lane</h3>
+            <div id="memory-lane-list"></div>
+          </div>
+        </section>
+
+        <section class="insight-grid">
+          <div class="card compact-card">
+            <h3 class="section-title">Follow-Up Radar</h3>
+            <div id="followup-radar-list"></div>
+          </div>
+          <div class="card compact-card">
+            <h3 class="section-title">Priority Queue</h3>
+            <div id="priority-queue-list"></div>
+          </div>
+        </section>
+
+        <section class="card compact-card">
+          <h3 class="section-title">Company Timeline</h3>
+          <div id="company-timeline-list"></div>
+        </section>
+
+        <section class="card compact-card">
+          <h3 class="section-title">Weekly Wins and Scores</h3>
+          <div id="weekly-wins-list"></div>
+        </section>
+
+        <section id="import-audit-panel" class="margin-top">
+          <h3 class="section-title">Import Audit</h3>
+          <div id="import-audit-list">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </section>
       </section>
     </main>
   </div>

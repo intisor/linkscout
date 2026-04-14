@@ -7,6 +7,10 @@
 **Purpose:** This file is the task-level execution tracker.
 **Strategy Source:** docs/project-plan.md
 
+## Iteration Status
+**Completed:** M1 Setup, M2 Capture, M3 Storage, M4 Side Panel, M5 Dashboard, M6 Polish, M7 Seed Import, M8 V1 Advanced Utility Features, M9 V2 Notion Intelligence Features
+**Next Up:** Stabilization and quality sweeps
+
 ## Milestone: M1 - Setup
 **Due Date:** 2026-03-21
 **Status:** Completed
@@ -26,7 +30,7 @@
 
 ## Milestone: M2 - Capture
 **Due Date:** 2026-03-27
-**Status:** In Progress
+**Status:** Completed
 **PRD Deliverable:** content.js extracts required profile fields correctly
 
 ### Task: FR-01/FR-02 validation pass
@@ -49,7 +53,7 @@
 
 ## Milestone: M3 - Storage
 **Due Date:** 2026-03-31
-**Status:** In Progress
+**Status:** Completed
 **PRD Deliverable:** storage.js CRUD + schema integrity
 
 ### Task: FR-06 duplicate/update workflow
@@ -72,7 +76,7 @@
 
 ## Milestone: M4 - Side Panel
 **Due Date:** 2026-04-03
-**Status:** In Progress
+**Status:** Completed
 **PRD Deliverable:** Side panel preview, save flow, and dashboard rendering baseline
 
 ### Task: FR-04 preview confidence
@@ -95,7 +99,7 @@
 
 ## Milestone: M5 - Dashboard
 **Due Date:** 2026-04-08
-**Status:** Planned
+**Status:** Completed
 **PRD Deliverable:** Search/filter/sort/open-profile behavior complete
 
 ### Task: FR-17 real-time search
@@ -118,7 +122,7 @@
 
 ## Milestone: M6 - Polish
 **Due Date:** 2026-04-14
-**Status:** Planned
+**Status:** Completed
 **PRD Deliverable:** Duplicate UX, export, and stats finalization
 
 ### Task: FR-21 stats bar
@@ -141,7 +145,7 @@
 
 ## Milestone: M7 - Seed Import
 **Due Date:** 2026-04-18
-**Status:** Planned
+**Status:** Completed
 **PRD Deliverable:** Bulk import from existing network tracker source
 
 ### Task: Define source-to-schema contract
@@ -149,22 +153,25 @@
 **Complexity:** 3
 **Assignee:** @intisor
 **Description:** Normalize imported records into LinkScout schema with validation rules.
+**Status:** Completed
 
 ### Task: Add conflict policy
 **Priority:** Medium
 **Complexity:** 2
 **Assignee:** @intisor
 **Description:** Decide update/skip/merge behavior when imported profiles already exist.
+**Status:** Completed
 
 ### Task: Create import audit summary
 **Priority:** Low
 **Complexity:** 1
 **Assignee:** @intisor
 **Description:** Report inserted, updated, skipped, and failed entries after seed import.
+**Status:** Completed
 
 ## Milestone: M8 - V1 Advanced Utility Features
 **Due Date:** 2026-04-24
-**Status:** Planned
+**Status:** Completed
 **PRD Deliverable:** Local-only productivity features for follow-up quality and relationship context
 
 ### Task: Deliver Memory Lane + Integrity Check
@@ -172,22 +179,25 @@
 **Complexity:** 3
 **Assignee:** @intisor
 **Description:** Ship contact history view plus missing-note/tag cleanup signal in dashboard.
+**Status:** Completed
 
 ### Task: Deliver Outreach Toolkit
 **Priority:** High
 **Complexity:** 3
 **Assignee:** @intisor
 **Description:** Ship outreach playbooks, intro request tracker, and earning potential marker.
+**Status:** Completed
 
 ### Task: Deliver Context Signals
 **Priority:** Medium
 **Complexity:** 4
 **Assignee:** @intisor
 **Description:** Ship credibility log, they-posted alert (manual-visit only), radar flag, and WUR track.
+**Status:** Completed
 
 ## Milestone: M9 - V2 Notion Intelligence Features
 **Due Date:** 2026-05-10
-**Status:** Planned
+**Status:** Completed
 **PRD Deliverable:** Notion-powered daily prioritization and insight views after sync foundation
 
 ### Task: Follow-up and queue views
@@ -195,18 +205,21 @@
 **Complexity:** 3
 **Assignee:** @intisor
 **Description:** Ship Follow-Up Radar and Priority Queues powered by accurate timestamps.
+**Status:** Completed
 
 ### Task: Company and weekly insights
 **Priority:** Medium
 **Complexity:** 4
 **Assignee:** @intisor
 **Description:** Ship Company Timeline View and Weekly Wins from synced event data.
+**Status:** Completed
 
 ### Task: Scoring metrics
 **Priority:** Medium
 **Complexity:** 3
 **Assignee:** @intisor
 **Description:** Ship Opportunity Score and Domain Diversity Score after dataset quality threshold.
+**Status:** Completed
 
 ## V2 Preview (PRD Section 9)
 **Status:** Deferred

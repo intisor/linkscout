@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>LinkScout Notion Sync Settings</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f3f2ef;
+      color: #1f2937;
+      margin: 0;
+      padding: 24px;
+    }
+
+    .panel {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 20px;
+      color: #0a66c2;
+    }
+
+    .group {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #374151;
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 9px;
+      font-size: 14px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 1px solid #9ca3af;
+      background: white;
+      color: #1f2937;
+      border-radius: 20px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: #0a66c2;
+      background: #0a66c2;
+      color: white;
+    }
+
+    #status {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #16a34a;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>LinkScout Notion Sync Settings</h1>
+
+    <div class="group">
+      <label for="token">Notion Token</label>
+      <input id="token" type="password" placeholder="secret_xxx">
+    </div>
+
+    <div class="group">
+      <label for="databaseId">Database ID</label>
+      <input id="databaseId" type="text" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+    </div>
+
+    <div class="row">
+      <label class="check"><input id="enabled" type="checkbox">Enable Sync</label>
+      <label class="check"><input id="autoSync" type="checkbox">Background Auto Sync</label>
+    </div>
+
+    <div class="row">
+      <label class="check"><input id="syncOnSave" type="checkbox">Sync on Save</label>
+      <div class="group">
+        <label for="interval">Sync Interval (minutes)</label>
+        <input id="interval" type="number" min="1" value="15">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="save" class="primary">Save Settings</button>
+      <button id="test">Test Connection</button>
+      <button id="health">Refresh Health</button>
+    </div>
+
+    <div id="status"></div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

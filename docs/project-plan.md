@@ -14,6 +14,11 @@
 **Pillar 3:** High-signal follow-up tooling for internships, freelance, and WUR goals.
 **Pillar 4:** V2 mobile visibility through optional Notion sync.
 
+## Execution Snapshot
+**Completed:** M1 Setup, M2 Capture, M3 Storage, M4 Side Panel, M5 Dashboard, M6 Polish, M7 Seed Import, M8 V1 Advanced Utility Features, M9 V2 Notion Intelligence Features
+**Current Iteration:** Post-M9 stabilization and data quality tuning
+**Later Iterations:** Optional Notion sync hardening and automation refinements
+
 ## Milestone: M1 - Setup
 **Due Date:** 2026-03-21
 **Description:** Lock extension architecture, runtime packaging, and selector ownership baseline.
