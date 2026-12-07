@@ -13,6 +13,7 @@
   ],
   "host_permissions": [
     "*://*.linkedin.com/in/*",
+    "*://*.linkedin.com/mynetwork/*",
     "https://api.notion.com/*"
   ],
   "background": {

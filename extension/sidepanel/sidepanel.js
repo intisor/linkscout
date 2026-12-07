@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sortBy = document.getElementById("sort-by");
   const exportBtn = document.getElementById("export-btn");
   const importBtn = document.getElementById("import-btn");
+  const importConnectionsBtn = document.getElementById("import-connections-btn");
   const importInput = document.getElementById("import-input");
   const importMode = document.getElementById("import-mode");
   const refreshCaptureBtn = document.getElementById("refresh-capture-btn");
@@ -42,6 +43,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   const previewPostedAlert = document.getElementById("preview-posted-alert");
   const previewRadar = document.getElementById("preview-radar");
   const previewWur = document.getElementById("preview-wur");
+  const previewDmBucket = document.getElementById("preview-dm-bucket");
+  const previewDmStatus = document.getElementById("preview-dm-status");
+  const previewDmDraft = document.getElementById("preview-dm-draft");
+  const rotateDmBtn = document.getElementById("rotate-dm-btn");
+  const copyDmBtn = document.getElementById("copy-dm-btn");
+  const markDmSentBtn = document.getElementById("mark-dm-sent-btn");
+  const dmActionStatus = document.getElementById("dm-action-status");
+  const filterBucket = document.getElementById("filter-bucket");
+  const filterDmStatus = document.getElementById("filter-dm-status");
+  const statDmToday = document.getElementById("stat-dm-today");
+  const statDmHour = document.getElementById("stat-dm-hour");
+  const statPace = document.getElementById("stat-pace");
+  let activeDmVariant = 0;
   const integrityList = document.getElementById("integrity-list");
   const memoryLaneList = document.getElementById("memory-lane-list");
   const followupRadarList = document.getElementById("followup-radar-list");
@@ -233,6 +247,90 @@ document.addEventListener("DOMContentLoaded", async () => {
     return company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "general";
   }
 
+  const DM_BUCKET_LABELS = {
+    A_RECRUITER: "A · Recruiter",
+    B_FOUNDER: "B · Founder",
+    C_PEER: "C · Peer Dev",
+    D_REFERRAL: "D · Referral",
+    UNASSIGNED: "Unassigned"
+  };
+
+  const DM_STATUS_LABELS = {
+    NOT_SENT: "Not Sent",
+    SENT: "Sent",
+    FOLLOWUP_1: "Follow-Up 1",
+    FOLLOWUP_2: "Follow-Up 2",
+    REPLIED: "Replied",
+    BOOKED: "Booked",
+    CLOSED: "Closed"
+  };
+
+  function firstNameOf(fullName) {
+    const clean = safeString(fullName).trim();
+    if (!clean || clean === "—") return "there";
+    return clean.split(/\s+/)[0];
+  }
+
+  function isFollowUpDue(contact) {
+    if (contact.dm_status !== "SENT" && contact.dm_status !== "FOLLOWUP_1") return false;
+    const refIso = contact.dm_status === "FOLLOWUP_1"
+      ? (contact.dm_last_followup_at || contact.dm_sent_at)
+      : contact.dm_sent_at;
+    if (!refIso) return false;
+    const daysSince = (Date.now() - new Date(refIso).getTime()) / (1000 * 60 * 60 * 24);
+    return daysSince >= 3;
+  }
+
+  function buildPersonalizedDm(contact, bucket, variant = 0, status = "NOT_SENT") {
+    const first = firstNameOf(contact?.name);
+    const company = contact?.company && contact.company !== "—" ? contact.company : "";
+    const atCompany = company ? ` at ${company}` : "";
+    const v = Math.abs(Number(variant || 0)) % 2;
+
+    if (status === "SENT" || isFollowUpDue(contact)) {
+      return v === 0
+        ? `Hey ${first}, just checking you saw my last note. No rush at all — if nothing fits right now, appreciate you keeping me in mind.`
+        : `Hi ${first}, quick follow-up on my earlier message. Happy to send my 1-page CV (intitech.dev/cv/) if anything relevant comes across your desk.`;
+    }
+
+    if (status === "FOLLOWUP_1") {
+      return `Last nudge from me, ${first} — appreciate your time either way. Here is my systems portfolio if it's ever useful: https://intitech.dev/work/`;
+    }
+
+    switch (bucket) {
+      case "A_RECRUITER":
+        return v === 0
+          ? `Hey ${first}, thanks for connecting. I'm a .NET & Blazor developer in Nigeria (WAT, UTC+1 — full EU/UK overlap, US mornings) building offline-first systems. Two products are live (zikfash.com, viidii.app). Open to remote junior/entry .NET roles — happy to share my CV (intitech.dev/cv/) if anything fits.`
+          : `Hi ${first}, good connecting! I saw your recruiting focus${atCompany}. I build C# / .NET 10 & SQLite offline-first systems (intitech.dev/work/) with full EU/UK overlap (UTC+1). If you have remote junior .NET or full-stack roles open, I'd love to send my 1-page CV: intitech.dev/cv/`;
+      case "B_FOUNDER":
+        return v === 0
+          ? `Hey ${first}, good connecting — love what you're building${atCompany}. I'm a software engineer in Akure (UTC+1) working in C# / .NET 10, SQLite, and offline-first systems (intitech.dev/work/). Looking for a remote junior .NET/backend role right now — would appreciate staying on your radar.`
+          : `Hi ${first}, thanks for connecting! I build offline-first C# / .NET systems for businesses dealing with messy networks and paper records (intitech.dev/work/). Currently open to remote junior backend roles (UTC+1) — happy to stay in touch if your team or network ever needs an extra pair of hands.`;
+      case "C_PEER":
+        return v === 0
+          ? `Hey ${first}, thanks for connecting! I'm a .NET / Blazor developer based in Nigeria (intitech.dev/work/). Currently hunting for a remote junior .NET or backend role (UTC+1). If your team${atCompany} ever has an entry-level opening, I'd love a pointer.`
+          : `Hi ${first}, good to connect with another engineer! I build C# / .NET offline-first apps (zikfash.com, viidii.app) and I'm looking for a remote junior backend/full-stack role (UTC+1). Always happy to swap notes on architecture or hear about openings${atCompany}.`;
+      case "D_REFERRAL":
+      default:
+        return v === 0
+          ? `Hey ${first}, good to connect! I'm a software engineer in Akure (intitech.dev). I'm looking for a remote junior .NET/backend role (intitech.dev/cv/) and also helping businesses replace paper attendance/record books with offline software (intitech.dev/paperless.html). If you spot anyone hiring or tired of paper logs, send them my way.`
+          : `Hi ${first}, thanks for connecting! Quick intro: I build offline-first .NET software (intitech.dev/work/) and help Nigerian businesses go paperless (intitech.dev/paperless.html). Open to remote junior dev roles right now if you ever hear of anything.`;
+    }
+  }
+
+  async function refreshPaceBanner() {
+    if (!statDmToday || !statDmHour || !statPace) return;
+    const stats = await StorageManager.getDmPaceStats();
+    statDmToday.innerText = stats.today;
+    statDmHour.innerText = stats.lastHour;
+    statPace.classList.remove("pace-warn", "pace-limit");
+    if (stats.today >= stats.dayCap || stats.lastHour >= stats.hourCap) {
+      statPace.classList.add("pace-limit");
+    } else if (stats.today >= 35 || stats.lastHour >= 11) {
+      statPace.classList.add("pace-warn");
+    }
+  }
+
   function normalizeContact(contact) {
     return {
       ...contact,
@@ -244,6 +342,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       location: sanitizeLocation(contact.location) || "—",
       profile_url: safeString(contact.profile_url),
       company_stage: safeString(contact.company_stage) || "Scouting",
+      dm_bucket: safeString(contact.dm_bucket) || inferDmBucket(contact.headline, contact.experience_role),
+      dm_status: safeString(contact.dm_status) || "NOT_SENT",
+      dm_sent_at: safeString(contact.dm_sent_at),
+      dm_last_followup_at: safeString(contact.dm_last_followup_at),
+      dm_variant: Number(contact.dm_variant || 0),
       note: safeString(contact.note).slice(0, 500),
       why_saved: safeString(contact.why_saved).slice(0, 280),
       next_follow_up_at: safeString(contact.next_follow_up_at),
@@ -506,6 +609,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       previewRadar.value = safeString(existing.radar_region) || "GLOBAL";
       previewWur.value = safeString(existing.wur_track) || "None";
       previewStage.value = safeString(existing.company_stage) || "Scouting";
+      previewDmBucket.value = safeString(existing.dm_bucket) || inferDmBucket(profile.headline, profile.experience_role);
+      previewDmStatus.value = safeString(existing.dm_status) || "NOT_SENT";
+      activeDmVariant = Number(existing.dm_variant || 0);
+      previewDmDraft.value = buildPersonalizedDm(existing, previewDmBucket.value, activeDmVariant, previewDmStatus.value);
 
       document.querySelectorAll(".tags-container input[type='checkbox']").forEach((cb) => {
         cb.checked = (existing.tags || []).includes(cb.value);
@@ -528,6 +635,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       previewRadar.value = "GLOBAL";
       previewWur.value = "None";
       previewStage.value = "Scouting";
+      previewDmBucket.value = inferDmBucket(profile.headline, profile.experience_role);
+      previewDmStatus.value = "NOT_SENT";
+      activeDmVariant = Math.floor(Math.random() * 2);
+      previewDmDraft.value = buildPersonalizedDm(profile, previewDmBucket.value, activeDmVariant, "NOT_SENT");
       document.querySelectorAll(".tags-container input[type='checkbox']").forEach((cb) => {
         cb.checked = false;
       });
@@ -538,6 +649,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function refreshDashboard() {
     allContacts = (await StorageManager.getAllContacts()).map(normalizeContact);
     document.getElementById("stat-total").innerText = allContacts.length;
+    await refreshPaceBanner();
     renderContactList();
     renderIntegrityCheck();
     renderMemoryLane();
@@ -553,6 +665,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const query = safeString(searchInput.value).toLowerCase();
     const activeTag = filterTag.value;
+    const activeBucket = filterBucket ? filterBucket.value : "ALL";
+    const activeDmStatus = filterDmStatus ? filterDmStatus.value : "ALL";
     const activeSort = sortBy.value;
 
     let filtered = allContacts.filter((c) => {
@@ -562,7 +676,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       const role = safeString(c.experience_role).toLowerCase();
       const matchSearch = name.includes(query) || company.includes(query) || headline.includes(query) || role.includes(query);
       const matchTag = activeTag === "ALL" || (c.tags || []).includes(activeTag);
-      return matchSearch && matchTag;
+      const matchBucket = activeBucket === "ALL" || c.dm_bucket === activeBucket;
+      const matchDm = activeDmStatus === "ALL"
+        || (activeDmStatus === "FOLLOWUP_DUE" ? isFollowUpDue(c) : c.dm_status === activeDmStatus);
+      return matchSearch && matchTag && matchBucket && matchDm;
     });
 
     filtered.sort((a, b) => {
@@ -629,12 +746,65 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       const tags = document.createElement("div");
       tags.className = "contact-tags";
+      const bucketBadge = document.createElement("span");
+      bucketBadge.className = "dm-badge";
+      bucketBadge.textContent = DM_BUCKET_LABELS[contact.dm_bucket] || "Unassigned";
+      tags.appendChild(bucketBadge);
+
+      const dmBadge = document.createElement("span");
+      const due = isFollowUpDue(contact);
+      dmBadge.className = `dm-badge ${due ? "dm-badge--due" : (contact.dm_status !== "NOT_SENT" ? "dm-badge--sent" : "")}`;
+      dmBadge.textContent = due ? "Follow-Up Due" : (DM_STATUS_LABELS[contact.dm_status] || "Not Sent");
+      tags.appendChild(dmBadge);
+
       (contact.tags || []).forEach((tag) => {
         const tagNode = document.createElement("span");
         tagNode.className = "tag-badge";
         tagNode.textContent = tag;
         tags.appendChild(tagNode);
       });
+
+      const actions = document.createElement("div");
+      actions.className = "card-actions";
+      const copyCardDmBtn = document.createElement("button");
+      copyCardDmBtn.type = "button";
+      copyCardDmBtn.textContent = "Copy DM";
+      copyCardDmBtn.addEventListener("click", async () => {
+        const nextVar = (Number(contact.dm_variant || 0) + 1) % 2;
+        const msg = buildPersonalizedDm(contact, contact.dm_bucket, nextVar, contact.dm_status);
+        try {
+          await navigator.clipboard.writeText(msg);
+          copyCardDmBtn.textContent = "Copied!";
+          setTimeout(() => { copyCardDmBtn.textContent = "Copy DM"; }, 1500);
+        } catch {
+          copyCardDmBtn.textContent = "Copy failed";
+        }
+      });
+
+      const sendCardBtn = document.createElement("button");
+      sendCardBtn.type = "button";
+      const nextSendStatus = contact.dm_status === "NOT_SENT"
+        ? "SENT"
+        : (contact.dm_status === "SENT" ? "FOLLOWUP_1" : "FOLLOWUP_2");
+      sendCardBtn.textContent = contact.dm_status === "NOT_SENT" ? "Mark Sent" : "Log Follow-Up";
+      sendCardBtn.addEventListener("click", async () => {
+        await StorageManager.logDmAction(contact.id, nextSendStatus, (Number(contact.dm_variant || 0) + 1) % 2);
+        await refreshDashboard();
+      });
+
+      const repliedCardBtn = document.createElement("button");
+      repliedCardBtn.type = "button";
+      repliedCardBtn.textContent = "Replied";
+      repliedCardBtn.addEventListener("click", async () => {
+        await StorageManager.logDmAction(contact.id, "REPLIED", contact.dm_variant || 0);
+        await refreshDashboard();
+      });
+
+      actions.appendChild(copyCardDmBtn);
+      actions.appendChild(sendCardBtn);
+      if (contact.dm_status !== "REPLIED" && contact.dm_status !== "BOOKED") {
+        actions.appendChild(repliedCardBtn);
+      }
 
       card.appendChild(topRow);
       card.appendChild(headline);
@@ -643,6 +813,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       card.appendChild(scoreLine);
       card.appendChild(companyLink);
       card.appendChild(tags);
+      card.appendChild(actions);
 
       card.querySelector("h4").addEventListener("click", (e) => {
         const url = e.target.getAttribute("data-url") || "";
@@ -764,7 +935,61 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   searchInput.addEventListener("input", renderContactList);
   filterTag.addEventListener("change", renderContactList);
+  if (filterBucket) filterBucket.addEventListener("change", renderContactList);
+  if (filterDmStatus) filterDmStatus.addEventListener("change", renderContactList);
   sortBy.addEventListener("change", renderContactList);
+
+  if (previewDmBucket) {
+    previewDmBucket.addEventListener("change", () => {
+      if (!currentProfile) return;
+      previewDmDraft.value = buildPersonalizedDm(currentProfile, previewDmBucket.value, activeDmVariant, previewDmStatus.value);
+    });
+  }
+
+  if (previewDmStatus) {
+    previewDmStatus.addEventListener("change", () => {
+      if (!currentProfile) return;
+      previewDmDraft.value = buildPersonalizedDm(currentProfile, previewDmBucket.value, activeDmVariant, previewDmStatus.value);
+    });
+  }
+
+  if (rotateDmBtn) {
+    rotateDmBtn.addEventListener("click", () => {
+      if (!currentProfile) return;
+      activeDmVariant = (activeDmVariant + 1) % 2;
+      previewDmDraft.value = buildPersonalizedDm(currentProfile, previewDmBucket.value, activeDmVariant, previewDmStatus.value);
+    });
+  }
+
+  if (copyDmBtn) {
+    copyDmBtn.addEventListener("click", async () => {
+      const text = safeString(previewDmDraft.value).trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        dmActionStatus.innerText = "DM copied to clipboard.";
+        setTimeout(() => { dmActionStatus.innerText = ""; }, 2000);
+      } catch {
+        dmActionStatus.innerText = "Copy failed — select and copy manually.";
+      }
+    });
+  }
+
+  if (markDmSentBtn) {
+    markDmSentBtn.addEventListener("click", async () => {
+      if (!currentProfile) return;
+      if (!currentProfile.id) {
+        saveBtn.click();
+        return;
+      }
+      const nextStatus = previewDmStatus.value === "NOT_SENT" ? "SENT" : (previewDmStatus.value === "SENT" ? "FOLLOWUP_1" : previewDmStatus.value);
+      previewDmStatus.value = nextStatus;
+      await StorageManager.logDmAction(currentProfile.id, nextStatus, activeDmVariant);
+      dmActionStatus.innerText = `Logged ${DM_STATUS_LABELS[nextStatus] || nextStatus} (+3d follow-up set).`;
+      setTimeout(() => { dmActionStatus.innerText = ""; }, 3000);
+      await refreshDashboard();
+    });
+  }
 
   refreshCaptureBtn.addEventListener("click", async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -860,6 +1085,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     currentProfile.posted_signal_at = previewPostedAlert.checked ? new Date().toISOString() : "";
     currentProfile.radar_region = previewRadar.value;
     currentProfile.wur_track = previewWur.value;
+    currentProfile.dm_bucket = previewDmBucket ? previewDmBucket.value : inferDmBucket(currentProfile.headline, currentProfile.experience_role);
+    currentProfile.dm_status = previewDmStatus ? previewDmStatus.value : "NOT_SENT";
+    currentProfile.dm_variant = activeDmVariant;
     currentProfile.domain = inferDomain(currentProfile);
     currentProfile.updated_at = new Date().toISOString();
     currentProfile.save_action = isUpdate ? "updated" : "saved";
@@ -901,6 +1129,84 @@ document.addEventListener("DOMContentLoaded", async () => {
     dlAnchorElem.setAttribute("download", `LinkScout_Backup_${new Date().toISOString().split("T")[0]}.json`);
     dlAnchorElem.click();
   });
+
+  if (importConnectionsBtn) {
+    const connStatus = document.getElementById("connections-import-status");
+    const setConnStatus = (msg) => {
+      if (connStatus) connStatus.innerText = msg;
+      setImportStatus(msg);
+    };
+
+    importConnectionsBtn.addEventListener("click", async () => {
+      setConnStatus("Reading visible connections on active LinkedIn tab...");
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id || !safeString(tab.url).includes("linkedin.com/")) {
+        setConnStatus("Open your LinkedIn Connections page first.");
+        return;
+      }
+
+      try {
+        const [{ result }] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: () => {
+            const seen = new Map();
+            const links = Array.from(document.querySelectorAll('a[href*="/in/"]'));
+            links.forEach((a) => {
+              const rawHref = a.getAttribute("href") || "";
+              const match = rawHref.match(/\/in\/([^/?#]+)/i);
+              if (!match) return;
+              const slug = match[1].replace(/\/+$/, "");
+              const profileUrl = `https://www.linkedin.com/in/${slug}/`;
+
+              const card = a.closest("li, [data-view-name], .mn-connection-card, div");
+              const rawText = (card ? card.innerText : a.innerText || "").trim();
+              const lines = rawText
+                .split(/\n+/)
+                .map((s) => s.trim())
+                .filter((s) => s && !/^(message|connected on|remove|more|\d+\s*(mutual|connection))/i.test(s));
+
+              const name = lines[0] || "";
+              const headline = lines[1] || "—";
+              if (!name || name.length < 2 || /^(home|network|jobs|messaging|notifications|me|for business)$/i.test(name)) {
+                return;
+              }
+
+              const existing = seen.get(profileUrl);
+              if (!existing || (existing.headline === "—" && headline !== "—")) {
+                seen.set(profileUrl, {
+                  name,
+                  headline,
+                  profile_url: profileUrl,
+                  company_stage: "Connected",
+                  tags: ["NETWORK"]
+                });
+              }
+            });
+            return Array.from(seen.values());
+          }
+        });
+
+        const extracted = Array.isArray(result) ? result : [];
+        if (extracted.length === 0) {
+          setConnStatus("No visible connection cards found. Scroll so cards are on screen and try again.");
+          return;
+        }
+
+        const summary = await StorageManager.importContacts(extracted, { mode: "merge" });
+        await StorageManager.recordImportAudit({
+          fileName: "linkedin-visible-connections",
+          mode: "merge",
+          ...summary
+        });
+        await refreshDashboard();
+        await refreshImportAudits();
+        setConnStatus(`Visible scan: ${extracted.length} found — +${summary.inserted} new, ${summary.updated} merged.`);
+      } catch (err) {
+        console.error("Visible connection import failed", err);
+        setConnStatus("Could not read tab. Reload the LinkedIn Connections tab and try again.");
+      }
+    });
+  }
 
   importBtn.addEventListener("click", () => {
     importStatus.innerText = "";

@@ -10,6 +10,7 @@
     <header>
       <h1>LinkScout</h1>
       <div class="stats-bar">
+        <span class="pace-pill" id="stat-pace" title="Safe LinkedIn pace: max 15/hr, 45/day">Today: <b id="stat-dm-today">0</b>/45 · 1h: <b id="stat-dm-hour">0</b>/15</span>
         <span>Total: <b id="stat-total">0</b></span>
       </div>
     </header>
@@ -126,6 +127,45 @@
             <textarea id="preview-credibility" class="form-input" rows="2" maxlength="280" placeholder="Portfolio update\nPublic post\nRecommendation"></textarea>
           </div>
 
+          <div class="grid-2">
+            <div class="form-group">
+              <label>DM Bucket</label>
+              <select id="preview-dm-bucket" class="form-input">
+                <option value="A_RECRUITER">A · Recruiter / TA</option>
+                <option value="B_FOUNDER">B · Founder / CTO</option>
+                <option value="C_PEER">C · Peer Engineer</option>
+                <option value="D_REFERRAL">D · Referral / Paperless</option>
+                <option value="UNASSIGNED">Unassigned</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>DM Status</label>
+              <select id="preview-dm-status" class="form-input">
+                <option value="NOT_SENT">Not Sent</option>
+                <option value="SENT">Sent</option>
+                <option value="FOLLOWUP_1">Follow-Up 1</option>
+                <option value="FOLLOWUP_2">Follow-Up 2</option>
+                <option value="REPLIED">Replied</option>
+                <option value="BOOKED">Call / Audit Booked</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="dm-box">
+            <div class="dm-box-head">
+              <label>Outreach Draft (varies opener)</label>
+              <button id="rotate-dm-btn" class="btn-link" type="button">Rotate opener</button>
+            </div>
+            <textarea id="preview-dm-draft" class="form-input" rows="4" placeholder="Personalized DM draft..."></textarea>
+            <div class="grid-2 margin-top-small">
+              <button id="copy-dm-btn" class="btn btn-secondary text-sm" type="button">Copy DM</button>
+              <button id="mark-dm-sent-btn" class="btn btn-primary text-sm" type="button" style="margin-top:0;">Mark Sent</button>
+            </div>
+            <p id="dm-action-status" class="status-msg"></p>
+          </div>
+
           <label class="inline-check"><input type="checkbox" id="preview-posted-alert"> They posted recently (manual visit signal)</label>
 
           <button id="refresh-capture-btn" class="btn btn-secondary">Refresh Capture</button>
@@ -166,8 +206,32 @@
               <option value="name_asc">Name A-Z</option>
             </select>
           </div>
+
+          <div class="filter-row">
+            <select id="filter-bucket" class="form-input">
+              <option value="ALL">All Buckets</option>
+              <option value="A_RECRUITER">A · Recruiters</option>
+              <option value="B_FOUNDER">B · Founders / CTOs</option>
+              <option value="C_PEER">C · Peer Devs</option>
+              <option value="D_REFERRAL">D · Referrals</option>
+            </select>
+
+            <select id="filter-dm-status" class="form-input">
+              <option value="ALL">All DM Status</option>
+              <option value="NOT_SENT">Not Sent</option>
+              <option value="FOLLOWUP_DUE">Needs Day-3 Follow-Up</option>
+              <option value="SENT">Sent</option>
+              <option value="FOLLOWUP_1">Follow-Up 1</option>
+              <option value="REPLIED">Replied</option>
+              <option value="BOOKED">Booked</option>
+            </select>
+          </div>
           
-          <button id="export-btn" class="btn btn-secondary text-sm">Export JSON</button>
+          <div class="grid-2">
+            <button id="export-btn" class="btn btn-secondary text-sm">Export JSON</button>
+            <button id="import-connections-btn" class="btn btn-secondary text-sm">Import Visible</button>
+          </div>
+          <p id="connections-import-status" class="status-msg"></p>
         </div>
 
         <section class="card compact-card">

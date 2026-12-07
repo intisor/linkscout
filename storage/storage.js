@@ -1,6 +1,33 @@
 // LinkScout Local Storage wrapper
 const CONTACTS_KEY = "contacts";
 const IMPORT_AUDITS_KEY = "import_audits";
+const DM_LOG_KEY = "dm_activity_log";
+
+const DM_BUCKETS = ["UNASSIGNED", "A_RECRUITER", "B_FOUNDER", "C_PEER", "D_REFERRAL"];
+const DM_STATUSES = ["NOT_SENT", "SENT", "FOLLOWUP_1", "FOLLOWUP_2", "REPLIED", "BOOKED", "CLOSED"];
+
+function inferDmBucket(headline, role) {
+  const text = `${ensureString(headline)} ${ensureString(role)}`.toLowerCase();
+  if (/(recruiter|talent|headhunter|acquisition|hiring|hr\b|people ops|staffing)/.test(text)) {
+    return "A_RECRUITER";
+  }
+  if (/(founder|co-founder|cto|ceo|chief|director|vp\b|engineering manager|tech lead|owner|proprietor)/.test(text)) {
+    return "B_FOUNDER";
+  }
+  if (/(engineer|developer|dev\b|programmer|architect|devops|cybersecurity|backend|frontend|full[\s-]?stack|software|mobile|\.net|c#)/.test(text)) {
+    return "C_PEER";
+  }
+  if (text.trim() && text.trim() !== "—") {
+    return "D_REFERRAL";
+  }
+  return "UNASSIGNED";
+}
+
+function addDaysYmd(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -90,6 +117,11 @@ function toSafeContact(raw) {
     notion_page_id: ensureString(raw?.notion_page_id),
     sync_retry_count: Number(raw?.sync_retry_count || 0),
     company_stage: raw?.company_stage || "Scouting",
+    dm_bucket: DM_BUCKETS.includes(raw?.dm_bucket) ? raw.dm_bucket : inferDmBucket(raw?.headline, raw?.experience_role),
+    dm_status: DM_STATUSES.includes(raw?.dm_status) ? raw.dm_status : "NOT_SENT",
+    dm_sent_at: ensureString(raw?.dm_sent_at),
+    dm_last_followup_at: ensureString(raw?.dm_last_followup_at),
+    dm_variant: Number(raw?.dm_variant || 0),
     saved_at: raw?.saved_at || new Date().toISOString(),
     last_visited: raw?.last_visited || new Date().toISOString(),
     updated_at: new Date().toISOString()
@@ -413,6 +445,79 @@ const StorageManager = {
 
     return new Promise((resolve) => {
       chrome.storage.local.set({ [CONTACTS_KEY]: updated }, () => resolve(true));
+    });
+  },
+
+  getDmLog: async () => {
+    return new Promise((resolve) => {
+      chrome.storage.local.get([DM_LOG_KEY], (result) => {
+        const list = Array.isArray(result[DM_LOG_KEY]) ? result[DM_LOG_KEY] : [];
+        resolve(list);
+      });
+    });
+  },
+
+  getDmPaceStats: async () => {
+    const log = await StorageManager.getDmLog();
+    const now = Date.now();
+    const oneHourAgo = now - 60 * 60 * 1000;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const todayMs = startOfToday.getTime();
+    const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+
+    let lastHour = 0;
+    let today = 0;
+    let thisWeek = 0;
+
+    log.forEach((entry) => {
+      if (entry.type !== "SENT" && entry.type !== "FOLLOWUP_1" && entry.type !== "FOLLOWUP_2") return;
+      const ts = new Date(entry.at).getTime();
+      if (Number.isNaN(ts)) return;
+      if (ts >= oneHourAgo) lastHour += 1;
+      if (ts >= todayMs) today += 1;
+      if (ts >= sevenDaysAgo) thisWeek += 1;
+    });
+
+    return { lastHour, today, thisWeek, hourCap: 15, dayCap: 45 };
+  },
+
+  logDmAction: async (id, nextStatus, variant = 0) => {
+    const contacts = await StorageManager.getAllContacts();
+    const now = nowIso();
+    const status = DM_STATUSES.includes(nextStatus) ? nextStatus : "SENT";
+    let matchedBucket = "UNASSIGNED";
+
+    const updated = contacts.map((contact) => {
+      if (contact.id !== id) return contact;
+      matchedBucket = contact.dm_bucket || inferDmBucket(contact.headline, contact.experience_role);
+      const isInitialSend = status === "SENT";
+      const isFollowUp = status === "FOLLOWUP_1" || status === "FOLLOWUP_2";
+      const nextFollowUp = isInitialSend && !contact.next_follow_up_at
+        ? addDaysYmd(3)
+        : (isFollowUp ? addDaysYmd(4) : contact.next_follow_up_at);
+
+      return {
+        ...contact,
+        dm_bucket: matchedBucket,
+        dm_status: status,
+        dm_sent_at: isInitialSend ? (contact.dm_sent_at || now) : contact.dm_sent_at,
+        dm_last_followup_at: isFollowUp ? now : contact.dm_last_followup_at,
+        dm_variant: Number(variant || contact.dm_variant || 0),
+        company_stage: (status === "REPLIED" || status === "BOOKED") && contact.company_stage === "Scouting"
+          ? "Talking"
+          : contact.company_stage,
+        next_follow_up_at: nextFollowUp,
+        timeline_events: pushTimelineEvent(contact.timeline_events, "dm", `DM ${status.toLowerCase()}`),
+        updated_at: now
+      };
+    });
+
+    const log = await StorageManager.getDmLog();
+    const nextLog = [{ at: now, contact_id: id, bucket: matchedBucket, type: status }, ...log].slice(0, 1500);
+
+    return new Promise((resolve) => {
+      chrome.storage.local.set({ [CONTACTS_KEY]: updated, [DM_LOG_KEY]: nextLog }, () => resolve(true));
     });
   }
 };
