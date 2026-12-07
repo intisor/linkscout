@@ -55,6 +55,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const statDmToday = document.getElementById("stat-dm-today");
   const statDmHour = document.getElementById("stat-dm-hour");
   const statPace = document.getElementById("stat-pace");
+  let activeDmVariant = 0;
   const integrityList = document.getElementById("integrity-list");
   const memoryLaneList = document.getElementById("memory-lane-list");
   const followupRadarList = document.getElementById("followup-radar-list");
@@ -73,8 +74,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const notionClearLogsBtn = document.getElementById("notion-clear-logs");
   const notionSyncStatus = document.getElementById("notion-sync-status");
   const notionLogList = document.getElementById("notion-log-list");
-
-  let activeDmVariant = 0;
 
   const DM_BUCKET_LABELS = {
     A_RECRUITER: "A · Recruiter",
@@ -790,27 +789,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       sendCardBtn.textContent = contact.dm_status === "NOT_SENT" ? "Mark Sent" : "Log Follow-Up";
       sendCardBtn.addEventListener("click", async () => {
         await StorageManager.logDmAction(contact.id, nextSendStatus, (Number(contact.dm_variant || 0) + 1) % 2);
-        let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+        await refreshDashboard();
       });
 
       const repliedCardBtn = document.createElement("button");
@@ -818,27 +797,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       repliedCardBtn.textContent = "Replied";
       repliedCardBtn.addEventListener("click", async () => {
         await StorageManager.logDmAction(contact.id, "REPLIED", contact.dm_variant || 0);
-        let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+        await refreshDashboard();
       });
 
       actions.appendChild(copyCardDmBtn);
@@ -1028,27 +987,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       await StorageManager.logDmAction(currentProfile.id, nextStatus, activeDmVariant);
       dmActionStatus.innerText = `Logged ${DM_STATUS_LABELS[nextStatus] || nextStatus} (+3d follow-up set).`;
       setTimeout(() => { dmActionStatus.innerText = ""; }, 3000);
-      let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+      await refreshDashboard();
     });
   }
 
@@ -1165,27 +1104,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }, 3000);
     saveBtn.innerText = "Update Contact";
 
-    let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+    await refreshDashboard();
 
     if (notionSettings?.enabled && notionSettings?.syncOnSave) {
       setNotionStatus("Syncing saved contact to Notion...");
@@ -1283,27 +1202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           skipped: summary.skipped,
           invalid: summary.invalid
         });
-        let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+        await refreshDashboard();
         await refreshImportAudits();
         setConnStatus(`Visible scan: ${extracted.length} found — +${summary.inserted} new, ${summary.updated} merged.`);
       } catch (err) {
@@ -1355,27 +1254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         mode,
         fileName: file.name
       });
-      let activeDmVariant = 0;
-
-  const DM_BUCKET_LABELS = {
-    A_RECRUITER: "A · Recruiter",
-    B_FOUNDER: "B · Founder",
-    C_PEER: "C · Peer Dev",
-    D_REFERRAL: "D · Referral",
-    UNASSIGNED: "Unassigned"
-  };
-
-  const DM_STATUS_LABELS = {
-    NOT_SENT: "Not Sent",
-    SENT: "Sent",
-    FOLLOWUP_1: "Follow-Up 1",
-    FOLLOWUP_2: "Follow-Up 2",
-    REPLIED: "Replied",
-    BOOKED: "Booked",
-    CLOSED: "Closed"
-  };
-
-  await refreshDashboard();
+      await refreshDashboard();
       await refreshImportAudits();
       setImportStatus(`Import complete (${formatImportMode(mode)}): ${summary.inserted} added, ${summary.updated} updated, ${summary.skipped} skipped, ${summary.invalid} invalid.`);
 
