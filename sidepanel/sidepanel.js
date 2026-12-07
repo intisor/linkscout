@@ -1193,10 +1193,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const summary = await StorageManager.importContacts(extracted, { mode: "merge" });
-        await StorageManager.recordImportAudit({
-          fileName: "linkedin-visible-connections",
+        await StorageManager.saveImportAudit({
+          file_name: "linkedin-visible-connections",
           mode: "merge",
-          ...summary
+          total_in_file: extracted.length,
+          inserted: summary.inserted,
+          updated: summary.updated,
+          skipped: summary.skipped,
+          invalid: summary.invalid
         });
         await refreshDashboard();
         await refreshImportAudits();
